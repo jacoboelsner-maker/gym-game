@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c6kikuq4b5xdg"
-path="res://.godot/imported/7_swole_mates.png-cf3df4e0eefa4b5a20c502d7f6f9a380.ctex"
+uid="uid://bxr38lxj8omk8"
+path="res://.godot/imported/12_swole_mate_closeup.png-81b99abae4eac096a25684f45a4fc4b2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/screenshots/7_swole_mates.png"
-dest_files=["res://.godot/imported/7_swole_mates.png-cf3df4e0eefa4b5a20c502d7f6f9a380.ctex"]
+source_file="res://docs/screenshots/12_swole_mate_closeup.png"
+dest_files=["res://.godot/imported/12_swole_mate_closeup.png-81b99abae4eac096a25684f45a4fc4b2.ctex"]
 
 [params]
 
