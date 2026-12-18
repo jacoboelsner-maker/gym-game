@@ -27,6 +27,9 @@ signal day_done_changed(peer_id: int, done: bool)
 ## Everyone: every player was done, so the host moved to the next day.
 ## Day-start logic (food, sleep, stat decay) should run on the host here.
 signal day_flipped(day: int)
+## Host only: everyone is done, but hold_day_flip is on, so the flip waits.
+## Run the end-of-day moment (posedown vote...), then call force_next_day().
+signal all_players_done(day: int)
 
 # ---------------------------------------------------------------- constants
 const PROTOCOL_VERSION := 1
@@ -54,6 +57,9 @@ var local_body_stats: Dictionary = {"muscle": 0.0, "fat": 0.2}
 ## Optional func() -> {move: Vector2, yaw: float, buttons: int}. Used by bots
 ## and tests; when empty, input comes from the move_*/jump input actions.
 var input_override: Callable
+## Host: when true, the day does not flip by itself once everyone is done;
+## all_players_done fires instead and the game calls force_next_day().
+var hold_day_flip := false
 
 # ---------------------------------------------------------------- state
 var state := State.OFFLINE
@@ -74,6 +80,7 @@ var _time_offset := 0.0             # client: host clock - local clock
 var _have_offset := false
 var _local_yaw := 0.0
 var _day := 1
+var _flip_held := false
 
 
 func _ready() -> void:
@@ -126,6 +133,7 @@ func join_lobby(target: String, options: Dictionary = {}) -> Error:
 ## Leave the session (host leaving ends it for everyone).
 func leave(reason: String = "left") -> void:
 	var was_online := state != State.OFFLINE
+	state = State.OFFLINE  # before closing, so disconnect callbacks don't try to send
 	if transport:
 		transport.close()
 	transport = null
@@ -143,6 +151,7 @@ func leave(reason: String = "left") -> void:
 	_recent_inputs.clear()
 	_have_offset = false
 	_day = 1
+	_flip_held = false
 	state = State.OFFLINE
 	if was_online:
 		session_ended.emit(reason)
@@ -627,11 +636,18 @@ func _check_day_flip() -> void:
 		return
 	for p in _players.values():
 		if not p.get("day_done", false):
+			_flip_held = false
 			return
+	if hold_day_flip:
+		if not _flip_held:
+			_flip_held = true
+			all_players_done.emit(_day)
+		return
 	_flip_day()
 
 
 func _flip_day() -> void:
+	_flip_held = false
 	var next := _day + 1
 	_rpc_day_flipped.rpc(next)
 	_apply_day_flip(next)
