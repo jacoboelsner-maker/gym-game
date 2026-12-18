@@ -81,6 +81,13 @@ func _apply_cam() -> void:
 	spring.rotation = Vector3(_pitch, 0, 0)
 
 
+## Right-stick look from the Pad autoload (already scaled to radians).
+func pad_look(v: Vector2) -> void:
+	_yaw -= v.x
+	_pitch = clampf(_pitch - v.y, -1.2, 0.5)
+	_apply_cam()
+
+
 ## Point the camera to look from behind at the given world yaw (+Z-forward convention).
 func set_camera_yaw(yaw: float) -> void:
 	_yaw = yaw + PI
