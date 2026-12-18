@@ -20,6 +20,7 @@ var _pitch := -0.25
 var _step_t := 0.0
 var _last_stats := {}
 var _was_air := false
+var _npc_scan := 0.0
 
 
 func _ready() -> void:
@@ -90,6 +91,15 @@ func pad_look(v: Vector2) -> void:
 	_apply_cam()
 
 
+## Gym NPCs sit on the world collision layer, so the camera's spring arm used
+## to bump into them and zoom right into your head (the Rack Curler standing
+## next to you at the squat rack). The camera now passes through people.
+func _ignore_npcs_for_camera() -> void:
+	for n in get_tree().get_nodes_in_group("gym_npc"):
+		if n is CollisionObject3D:
+			spring.add_excluded_object((n as CollisionObject3D).get_rid())
+
+
 ## Point the camera to look from behind at the given world yaw (+Z-forward convention).
 func set_camera_yaw(yaw: float) -> void:
 	_yaw = yaw + PI
@@ -112,6 +122,10 @@ func _read_input() -> void:
 
 func _process(delta: float) -> void:
 	cam_pivot.global_position = get_focus_point() + Vector3(0, 0.1, 0)
+	_npc_scan -= delta
+	if _npc_scan <= 0.0:
+		_npc_scan = 1.0
+		_ignore_npcs_for_camera()
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.5 and is_on_floor() and not is_ragdoll
 	if moving:
 		body.position.y = absf(sin(Time.get_ticks_msec() * 0.012)) * 0.06
