@@ -43,6 +43,7 @@ func _build_visual() -> void:
 	body.name = "Body"
 	body.rotation.y = PI   # CartoonBody faces +Z, ChaosPlayer faces -Z
 	_visual.add_child(body)
+	LookDresser.dress(body, Looks.local_look)   # character creator look
 
 
 func _build_camera() -> void:
