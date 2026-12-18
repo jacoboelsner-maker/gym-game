@@ -74,6 +74,9 @@ func wants_title() -> bool:
 		return false
 	if CoopNet.is_online():   # co-op already went through the menus and lobby
 		return false
+	if PolishTitleScreen.skip_once:   # just came out of the creator: go lift
+		PolishTitleScreen.skip_once = false
+		return false
 	return get_tree().current_scene == game
 
 

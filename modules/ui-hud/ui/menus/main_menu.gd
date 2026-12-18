@@ -4,7 +4,7 @@ extends Control
 const UiTheme = preload("res://modules/ui-hud/ui/theme/ui_theme.gd")
 const UiFx = preload("res://modules/ui-hud/ui/theme/ui_fx.gd")
 const Backdrop = preload("res://modules/ui-hud/ui/theme/backdrop.gd")
-const SettingsMenu = preload("res://modules/ui-hud/ui/menus/settings_menu.gd")
+const SettingsMenu = preload("res://game/settings/settings_screen.gd")   # the full settings + FlatBurrito Custom Keybinds screen
 
 ## Working title from the design doc draft. Change in one place.
 const GAME_TITLE := "IRON DISTRICT"

@@ -14,7 +14,7 @@ extends Node3D
 ## online): the host owns the PosedownVote and sends it to clients; clients send
 ## their vote with CoopNet.request_action(&"posedown_vote", {target}).
 ##
-## Keys: Left/Right or A/D (or 1-4) pick, Enter/E/Space vote, Enter skips ahead.
+## Actions (rebindable): vote_prev/vote_next or vote_pick_1..4 pick, vote_confirm votes, vote_skip skips ahead.
 
 signal finished(standings: Array)
 
@@ -81,6 +81,7 @@ var _is_host := true
 ## Gathers contestants from the gym scene. Call before add_child.
 ## stage: where the lineup stands (centre), facing +Z into the room.
 func setup(game: Node, day_v: int, stage: Transform3D, seed_v := 0) -> void:
+	ensure_vote_actions()
 	_game = game
 	day = day_v
 	transform = stage
@@ -254,33 +255,86 @@ func _set_state(s: String) -> void:
 			_spotlight(standings[0]["id"])
 
 
+## Vote inputs are named actions so the FlatBurrito Custom Keybinds can rebind them.
+## The Keybinds autoload makes them at startup; this only fills in defaults if it is missing.
+const VOTE_DEFAULTS := {
+	"vote_prev": [KEY_A, KEY_LEFT, JOY_BUTTON_DPAD_LEFT],
+	"vote_next": [KEY_D, KEY_RIGHT, JOY_BUTTON_DPAD_RIGHT],
+	"vote_confirm": [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_E, JOY_BUTTON_A],
+	"vote_back": [KEY_ESCAPE, JOY_BUTTON_B],
+	"vote_skip": [KEY_ENTER, KEY_KP_ENTER, JOY_BUTTON_START],
+	"vote_pick_1": [KEY_1], "vote_pick_2": [KEY_2], "vote_pick_3": [KEY_3], "vote_pick_4": [KEY_4],
+}
+
+
+static func ensure_vote_actions() -> void:
+	for a in VOTE_DEFAULTS:
+		if InputMap.has_action(a):
+			continue
+		InputMap.add_action(a)
+		for code in VOTE_DEFAULTS[a]:
+			var ev: InputEvent
+			if code < 64:  # joypad button ids are small, key codes are not
+				ev = InputEventJoypadButton.new()
+				ev.button_index = code
+			else:
+				ev = InputEventKey.new()
+				ev.physical_keycode = code
+			InputMap.action_add_event(a, ev)
+
+
+var _last_stick := 0.0
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey) or not event.pressed or event.echo:
+	if event.is_echo():
 		return
-	var k: int = event.keycode
-	var confirm := k in [KEY_ENTER, KEY_KP_ENTER, KEY_E, KEY_SPACE]
+	var step := 0
+	if event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_X:
+		# Left-stick flick picks too (one step per flick).
+		if absf(event.axis_value) > 0.6 and absf(_last_stick) <= 0.6:
+			step = 1 if event.axis_value > 0.0 else -1
+		_last_stick = event.axis_value
+	elif Keybinds.pressed(event, "vote_prev"):
+		step = -1
+	elif Keybinds.pressed(event, "vote_next"):
+		step = 1
+	var pick := -1
+	for i in 4:
+		if Keybinds.pressed(event, "vote_pick_%d" % (i + 1)):
+			pick = i
+	var confirm := Keybinds.pressed(event, "vote_confirm")
+	var back := Keybinds.pressed(event, "vote_back")
+	var skip := Keybinds.pressed(event, "vote_skip")
+	if step == 0 and pick == -1 and not confirm and not back and not skip:
+		return
 	get_viewport().set_input_as_handled()
 	match state:
 		"vote":
 			if vote.has_voted(local_id):
 				return
-			if k in [KEY_LEFT, KEY_A]:
-				_pick = posmod(_pick - 1, vote.contestants.size())
+			if step != 0:
+				_pick = posmod(_pick + step, vote.contestants.size())
 				_audio(&"ui_click")
-			elif k in [KEY_RIGHT, KEY_D]:
-				_pick = posmod(_pick + 1, vote.contestants.size())
-				_audio(&"ui_click")
-			elif k >= KEY_1 and k <= KEY_4 and k - KEY_1 < vote.contestants.size():
-				_pick = k - KEY_1
+			elif pick != -1 and pick < vote.contestants.size():
+				_pick = pick
 				_confirm_pick()
 			elif confirm:
 				_confirm_pick()
 		"results":
-			if confirm or k == KEY_ESCAPE:
+			if confirm or back:
 				close()
 		_:
-			if k in [KEY_ENTER, KEY_KP_ENTER]:
+			if skip:
 				_skip()
+
+
+## Current bind name for an action ("ENTER", or "A" on a pad).
+func _key(action: String, fallback: String) -> String:
+	var kb := get_node_or_null("/root/Keybinds")
+	if kb and kb.has_method("label"):
+		return str(kb.label(action))
+	return fallback
 
 
 func _skip() -> void:
@@ -722,7 +776,7 @@ func _draw_ui() -> void:
 	var sub := "Day %d. Who is the SWOLELORD?" % day
 	match state:
 		"vote":
-			sub = "VOTE! Who looks the most jacked?  [Left/Right] pick  [Enter] vote   %ds" % int(ceil(maxf(0.0, VOTE_SEC - _t)))
+			sub = "VOTE! Who looks the most jacked?  [%s/%s] pick  [%s] vote   %ds" % [_key("vote_prev", "Left"), _key("vote_next", "Right"), _key("vote_confirm", "Enter"), int(ceil(maxf(0.0, VOTE_SEC - _t)))]
 			if vote.has_voted(local_id):
 				sub = "Vote locked in. The judges are deliberating..."
 		"reveal":
@@ -769,7 +823,7 @@ func _draw_ui() -> void:
 			_text(o, f, Vector2(960, 900), "+$%d prize. Wear the crown all day tomorrow (+10%% posing)." % prize_paid, 32, Color("7cff4f"), true)
 		elif standings[0]["id"] != local_id:
 			_text(o, f, Vector2(960, 900), "Not tonight. Eat, sleep, lift, come back bigger.", 30, Color.WHITE, true)
-		_text(o, f, Vector2(960, 1010), "[Enter] start the new day", 26, Color(1, 1, 1, 0.7), true)
+		_text(o, f, Vector2(960, 1010), "[%s] start the new day" % _key("vote_confirm", "Enter"), 26, Color(1, 1, 1, 0.7), true)
 
 
 func _draw_card(o: CanvasItem, f: Font, c: Dictionary, at: Vector2) -> void:

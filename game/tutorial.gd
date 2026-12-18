@@ -3,20 +3,21 @@ extends PanelContainer
 ## First-day tips: one short step at a time, top-centre of the screen, so a new
 ## player knows what to press. Shown only on day 1; gone once the day flips.
 ## gym_game.gd calls notify("moved" | "set_started" | "rep" | "set_ended" | "ate" | "posed" | "money" | "day").
-## F1 hides or shows the tips.
+## The controls-card key (F1 / D-pad right by default) hides or shows the tips.
 
 const UiTheme = preload("res://modules/ui-hud/ui/theme/ui_theme.gd")
 const UiFx = preload("res://modules/ui-hud/ui/theme/ui_fx.gd")
 
+## [KEY] tokens are swapped for the player's real binds (FlatBurrito Custom Keybinds).
 const STEPS := [
-	{id = "moved", text = "WELCOME TO THE GARAGE\nWASD to walk, Shift to run. Click the window, then move the mouse to look around."},
-	{id = "set_started", text = "LIFT SOMETHING\nWalk up to the BENCH (or any station) and press E.\nUp / Down arrows change the weight first."},
-	{id = "rep", text = "DO A REP\nMASH SPACE (controller: A) to push the bar to the green line.\nHeavy reps get stuck halfway. Mash harder!\nThen HOLD SPACE (A) to lower it slowly."},
-	{id = "set_ended", text = "NICE REP\nKeep going until you fail, or press R to rack the bar."},
-	{id = "ate", text = "REFUEL\nWalk to the fridge and press E to eat boiled chicken.\nProtein makes muscles grow overnight."},
-	{id = "posed", text = "ADMIRE YOURSELF\nWalk to the mirror and press E. Hit D F J K on the beat to pose.\nGood routines earn tips."},
-	{id = "money", text = "GET PAID, GET STUFF\nJ works a 4-hour shift for cash. B opens the shop.\nBoth use up hours of your day."},
-	{id = "day", text = "CALL IT A DAY\nPress N (or the green button) to sleep.\nMuscles grow overnight. Every set and meal uses up the clock."},
+	{id = "moved", text = "WELCOME TO THE GARAGE\n[WASD] to walk, Shift to run. Click the window, then move the mouse to look around."},
+	{id = "set_started", text = "LIFT SOMETHING\nWalk up to the BENCH (or any station) and press [E].\n[UP/DOWN] changes the weight first."},
+	{id = "rep", text = "DO A REP\nMASH [@lift_push] to push the bar to the green line.\nHeavy reps get stuck halfway. Mash harder!\nThen HOLD [@lift_push] to lower it slowly."},
+	{id = "set_ended", text = "NICE REP\nKeep going until you fail, or press [@lift_rack] to rack the bar."},
+	{id = "ate", text = "REFUEL\nWalk to the fridge and press [E] to eat boiled chicken.\nProtein makes muscles grow overnight."},
+	{id = "posed", text = "ADMIRE YOURSELF\nWalk to the mirror and press [E] to pose.\nGood routines earn tips."},
+	{id = "money", text = "GET PAID, GET STUFF\n[J] works a 4-hour shift for cash. [B] opens the shop.\nBoth use up hours of your day."},
+	{id = "day", text = "CALL IT A DAY\nPress [N] (or the green button) to sleep.\nMuscles grow overnight. Every set and meal uses up the clock."},
 ]
 
 var active := false
@@ -78,8 +79,8 @@ func _show() -> void:
 	if not active or step >= STEPS.size():
 		finish()
 		return
-	_label.text = STEPS[step].text
-	(get_node("VBoxContainer/Hint") as Label).text = "tip %d of %d    [F1] hide tips" % [step + 1, STEPS.size()]
+	_label.text = Keybinds.translate(STEPS[step].text)
+	(get_node("VBoxContainer/Hint") as Label).text = "tip %d of %d    [%s] hide tips" % [step + 1, STEPS.size(), Keybinds.label("controls_card")]
 	visible = true
 	reset_size()
 	# Centred under the chaos bar; anchors keep it centred if the window resizes.
@@ -93,6 +94,6 @@ func _show() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if active and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F1:
+	if active and Keybinds.pressed(event, &"controls_card"):
 		visible = not visible
 		get_viewport().set_input_as_handled()
