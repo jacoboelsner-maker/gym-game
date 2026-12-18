@@ -65,6 +65,7 @@ var current_pose := "relaxed"
 var _d := {}            # displayed stats (lerp toward stats)
 var _dirty := true
 var _rebuild_cd := 0.0
+var _built_pump := 0.0          # pump the current meshes were built with
 var _busy := false
 var _pose_target := {}
 var _springs := {}      # joint name -> {node, cur, vel}
@@ -251,9 +252,10 @@ func _process(delta: float) -> void:
 		if absf(_d[n] - target) > 0.0005:
 			_d[n] = lerpf(_d[n], target, w) if absf(_d[n] - target) > 0.002 else target
 			_dirty = true
-	var prev_pump := pump
 	pump = maxf(pump - delta / 20.0, 0.0)
-	if absf(prev_pump - pump) > 0.0 and int(_time * 10.0) % 3 == 0:
+	# A rebuild costs ~5 ms. The pump fades slowly, so only rebuild once it has
+	# visibly changed (3% pump = about 0.5% muscle size), not 20 times a second.
+	if absf(pump - _built_pump) > 0.03:
 		_dirty = true
 	redness = maxf(redness - delta * 0.05, 0.0)
 	_mat_skin.set_shader_parameter("redness", redness)
@@ -585,6 +587,7 @@ func _mu(stat_name: String) -> float:
 
 func _rebuild() -> void:
 	_dirty = false
+	_built_pump = pump
 	var f: float = _d.fat
 	var ch := _mu("chest")
 	var shd := _mu("shoulders")

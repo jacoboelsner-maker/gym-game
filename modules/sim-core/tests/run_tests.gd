@@ -227,10 +227,12 @@ func test_day_clock() -> void:
 	s.auto_set("bench", 30.0, 8)
 	check(is_equal_approx(s.hour, 7.5), "a set moves the clock 30 min (%s)" % s.clock_text())
 	s.eat("boiled_chicken", 5)
-	check(is_equal_approx(s.hour, 8.0), "a meal (5 breasts) costs 30 min")
+	# Each food has its own eating time in content-data (a chicken breast is 8 min).
+	var meal_end := 7.5 + 5.0 * 8.0 / 60.0
+	check(is_equal_approx(s.hour, meal_end), "a meal (5 breasts) costs 40 min (%s)" % s.clock_text())
 	check(s.do_activity("job_shift")["ok"], "job shift allowed")
-	check(is_equal_approx(s.hour, 12.0), "job shift took 4 hours")
-	check(s.do_activity("nap")["ok"] and is_equal_approx(s.hour, 13.5), "nap takes 1.5 hours")
+	check(is_equal_approx(s.hour, meal_end + 4.0), "job shift took 4 hours")
+	check(s.do_activity("nap")["ok"] and is_equal_approx(s.hour, meal_end + 5.5), "nap takes 1.5 hours")
 	# Stay up until passing out.
 	var events := []
 	s.comedy_event.connect(func(id, _t): events.append(id))
