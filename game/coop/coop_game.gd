@@ -13,16 +13,19 @@ extends Node
 ##   - Shop: each player keeps their own wallet and bag; the host owns the
 ##     shared gym fund and the gym upgrades, and sends them to everyone.
 ##   - Posedown vote (optional, end of day): see CoopPosedown.
+##   - Proximity voice chat: see CoopVoice (child "Voice").
 
 const SEND_HZ := 20.0
 const RemotePlayer := preload("res://game/coop/remote_player.gd")
 const ShopSync := preload("res://game/coop/coop_shop_sync.gd")
 const Posedown := preload("res://game/coop/coop_posedown.gd")
+const Voice := preload("res://game/coop/coop_voice.gd")
 
 var game: Node3D                  # the gym_game.gd root
 var remotes: Dictionary = {}      # peer_id -> CoopRemotePlayer
 var shop_sync: Node
 var posedown: Node
+var voice: CoopVoice
 var _send_accum := 0.0
 var _last_sent_stats := {}
 var _bot_t := 0.0
@@ -93,6 +96,21 @@ func _ready() -> void:
 	posedown = Posedown.new()
 	posedown.name = "Posedown"
 	add_child(posedown)
+	voice = Voice.new()
+	voice.name = "Voice"
+	voice.game = game
+	voice.coop = self
+	if CoopSession.current() and CoopSession.current().args.has("voice"):
+		# Test: every bot "talks" a 220 Hz hum (loud enough to count as a grunt).
+		var t := [0]
+		voice.fake_mic = func():
+			var f := PackedFloat32Array()
+			f.resize(VoiceCodec.FRAME)
+			for i in VoiceCodec.FRAME:
+				f[i] = 0.4 * sin(TAU * 220.0 * float(t[0] + i) / VoiceCodec.RATE)
+			t[0] += VoiceCodec.FRAME
+			return f
+	add_child(voice)
 	if CoopSession.current() and CoopSession.current().args.has("posedown"):
 		# Test: turn the vote on; each bot votes for the next player.
 		CoopPosedown.enabled = true
@@ -136,6 +154,8 @@ func _spawn_remote(pid: int) -> void:
 
 
 func _on_player_left(pid: int) -> void:
+	if voice:
+		voice.forget(pid)
 	if remotes.has(pid):
 		UiBus.feed_message.emit("%s went home." % remotes[pid].display_name, Color.WHITE)
 		remotes[pid].queue_free()
@@ -287,6 +307,12 @@ func report() -> String:
 			moved += 1
 		if absf(float(r.body_stats.get("arms", -1.0)) - (0.5 + 0.1 * r.slot)) < 0.001:
 			stats_ok += 1
-	return "dressed=%d remotes=%d bodies=%d moved=%d stats_ok=%d flips=%d sim_day=%d crew_money=%d pullup=%s" % [
+	var heard := 0
+	if voice:
+		for pid in voice.packets_heard:
+			if int(voice.packets_heard[pid]) >= 10:
+				heard += 1
+	var voice_txt := " voice_heard=%d voice_sent=%d" % [heard, voice.packets_sent if voice else 0]
+	return voice_txt.substr(1) + " " + "dressed=%d remotes=%d bodies=%d moved=%d stats_ok=%d flips=%d sim_day=%d crew_money=%d pullup=%s" % [
 		dressed, remotes.size(), bodies, moved, stats_ok, day_flips_seen, game.sim.day, Shop.get_crew_money(),
 		Shop.owns_crew_item("pullup_bar")]

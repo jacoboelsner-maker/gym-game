@@ -133,6 +133,13 @@ On the title screen click **PLAY WITH FRIENDS**, type your name, then:
 6. **Esc** opens the pause menu (the game keeps running for everyone) with
    **SAVE & LEAVE THE GYM**.
 
+7. **Voice chat**: hold **T** (or d-pad up) to talk. Friends hear you from
+   where you stand: loud up close, gone past about 28 m, muffled through
+   walls. A yellow speaker icon floats over whoever is talking. The pause
+   menu has the friends' volume, mic mode (hold T / open mic / off) and a
+   mute button for each friend. Grunt into the mic as you finish a rep for a
+   **GRUNT BONUS** (extra pump).
+
 ![four lifters in one gym](docs/screenshots/7_coop.png)
 
 Try 4 players on one computer: in Godot, menu **Debug → Customize Run
@@ -171,7 +178,8 @@ the host's router for internet play).
 - Long playtest (30 scripted days of lifting, eating, posing, work, shop, save/reload, all-nighters): `godot --headless --path . res://tests/playtest.tscn -- --days=30`. Also look for `SCRIPT ERROR` lines in its output.
 - Windows build: `.github/workflows/windows-build.yml` runs on every push to `main` and replaces the `windows-latest` release. Local: `godot --headless --path . --export-release Windows builds/windows/GymGame.exe` (needs the 4.8 export templates). Preset is in `export_presets.cfg` (single .exe with the game data embedded; docs/ and tests/ left out).
 - Co-op tests: `GODOT=godot bash tests/coop_test.sh` (host + 3 bots + a refused 5th, real gym scene;
-  `POSEDOWN=1` also runs the end-of-day vote, `TRANSPORT=fakesteam` runs it over the Steam code with a Steam stand-in) and `GODOT=godot bash tests/coop_lobby_test.sh`
+  `POSEDOWN=1` also runs the end-of-day vote, `TRANSPORT=fakesteam` runs it over the Steam code with a Steam stand-in, `VOICE=1` checks voice chat;
+  voice details: `godot --headless --path . res://tests/voice_test.tscn`) and `GODOT=godot bash tests/coop_lobby_test.sh`
   (menus → locker room → gym). Co-op glue lives in `game/coop/` (see `coop_game.gd` header).
 - Screenshots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/screenshots.tscn -- docs/screenshots`
 - The playable scene is `game/gym_game.tscn`; `game/gym_game.gd` is the glue between modules.

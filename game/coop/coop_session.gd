@@ -399,6 +399,22 @@ func _rpc_state(state: Array) -> void:
 		glue.receive_state(multiplayer.get_remote_sender_id(), state)
 
 
+# ------------------------------------------------------------------ voice chat
+# Own channel (2), so a burst of voice never delays movement or game events.
+
+func send_voice(pkt: PackedByteArray) -> void:
+	if CoopNet.is_online():
+		_rpc_voice.rpc(pkt)
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered", 2)
+func _rpc_voice(pkt: PackedByteArray) -> void:
+	var game := get_tree().current_scene
+	var voice: Node = game.get_node_or_null("CoopGame/Voice") if game else null
+	if voice:
+		voice.receive(multiplayer.get_remote_sender_id(), pkt)
+
+
 # ------------------------------------------------------------------ helpers
 
 ## This computer's LAN address, for friends on the same Wi-Fi.

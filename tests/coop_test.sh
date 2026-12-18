@@ -5,6 +5,7 @@
 # with cartoon bodies moving, body stats matched, the gym fund and upgrade
 # matched everywhere, and the day flipped only after all 4 were done.
 # Usage (from the repo root): GODOT=/path/to/godot bash tests/coop_test.sh
+# VOICE=1 also checks proximity voice chat (each bot hums into a fake mic).
 set -u
 GODOT="${GODOT:-godot}"
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -15,7 +16,7 @@ T=$(( $(date +%s) + 19 ))   # everyone prints their REPORT at this moment
 # replaced by a stand-in on this computer, since tests can't log in to Steam).
 JOIN=LOCAL; EXTRA=""
 if [ "${TRANSPORT:-}" = fakesteam ]; then JOIN=25700; EXTRA="--transport=fakesteam"; fi
-run() { "$GODOT" --headless --path "$DIR" res://game/coop/start.tscn -- --bot --fresh --report_at=$T ${POSEDOWN:+--posedown} $EXTRA "$@"; }
+run() { "$GODOT" --headless --path "$DIR" res://game/coop/start.tscn -- --bot --fresh --report_at=$T ${POSEDOWN:+--posedown} ${VOICE:+--voice} $EXTRA "$@"; }
 run --host --name=Host --save=cooptest_host --autoquit=22 >"$LOG/host.log" 2>&1 &
 sleep 2
 for i in 1 2 3; do run --join=$JOIN --name=Bot$i --save=cooptest_bot$i --autoquit=19 >"$LOG/bot$i.log" 2>&1 & sleep 0.4; done
@@ -30,6 +31,8 @@ for n in host bot1 bot2 bot3; do
   for want in "online=true" "players=4" "day=2" "dressed=3" "remotes=3" "bodies=3" "moved=3" "stats_ok=3" "flips=1" "pullup=true"; do
     echo "$r" | grep -q -- "$want" || { echo "FAIL: $n missing $want"; fail=1; }
   done
+  # VOICE=1: every bot hums into a fake mic, so each one must hear the other three.
+  if [ -n "${VOICE:-}" ]; then echo "$r" | grep -q -- "voice_heard=3" || { echo "FAIL: $n did not hear 3 voices"; fail=1; }; fi
 done
 # Gym fund: host added 1000, Bot1 bought the 300 pull-up bar, Bot2 earned 100 (25 to the fund);
 # daily random events can add a little. Must be the same number on every screen.

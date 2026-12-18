@@ -156,6 +156,8 @@ func _drop(steam_id: int) -> void:
 			_steam_to_peer.erase(steam_id)
 			_peers.erase(pid)
 			backend.close_session(steam_id)
+			# Forget anything still queued from them, Godot no longer knows them.
+			_incoming = _incoming.filter(func(m): return int(m[0]) != pid)
 			peer_disconnected.emit(pid)
 	elif steam_id == _host_id and _status != CONNECTION_DISCONNECTED:
 		_status = CONNECTION_DISCONNECTED
