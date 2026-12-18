@@ -62,11 +62,12 @@ func _ready() -> void:
 	center.add_child(_buttons)
 	_add_button("HostButton", "HOST A GYM", UiTheme.YELLOW, _on_host)
 	_add_button("JoinButton", "JOIN THE CREW", UiTheme.CYAN, _on_join)
+	_add_button("SoloButton", "TRAIN SOLO", Color("ffb3e6"), _on_solo)
 	_add_button("SettingsButton", "SETTINGS", UiTheme.LIME, _on_settings)
 	_add_button("QuitButton", "GO HOME (QUIT)", Color("ff9aa8"), func(): get_tree().quit())
 
 	var ver := Label.new()
-	ver.text = "prototype UI build  -  fake data"
+	ver.text = "prototype build"
 	ver.add_theme_font_size_override("font_size", 16)
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	ver.position = Vector2(-330, -36)
@@ -106,6 +107,12 @@ func _on_host() -> void:
 	UiBus.go_to("lobby")
 
 
+func _on_solo() -> void:
+	UiBus.local_name = _player_name()
+	UiBus.is_host = true
+	UiBus.go_to("game")
+
+
 func _on_join() -> void:
 	if _join_popup != null:
 		return
@@ -138,15 +145,15 @@ func _make_join_popup() -> Control:
 	p.add_child(v)
 	v.add_child(UiTheme.title_label("JOIN A GYM", 48, UiTheme.CYAN))
 	var hint := Label.new()
-	hint.text = "Type your friend's gym code\n(or pick them from your Steam friends later)"
+	hint.text = "Type the address on your friend's locker room screen\n(like 192.168.1.20). Same computer? Type LOCAL."
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(hint)
 	var code := LineEdit.new()
 	code.name = "CodeEdit"
-	code.placeholder_text = "SWOLE7"
-	code.max_length = 6
+	code.placeholder_text = "LOCAL"
+	code.max_length = 21
 	code.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	code.custom_minimum_size = Vector2(320, 70)
+	code.custom_minimum_size = Vector2(520, 70)
 	code.add_theme_font_size_override("font_size", 44)
 	code.text_changed.connect(func(t):
 		var col := code.caret_column

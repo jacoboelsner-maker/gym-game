@@ -103,6 +103,7 @@ func _ready() -> void:
 	UiBus.money_changed.emit(Shop.get_money(PID))
 	UiBus.feed_message.emit("Welcome to the garage. Walk up to a station and press E.", Color.WHITE)
 	_push_stats()
+	CoopGame.attach_if_online(self)   # co-op glue (game/coop/), solo does nothing
 
 
 # ------------------------------------------------------------------ per frame
