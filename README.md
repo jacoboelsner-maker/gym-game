@@ -65,6 +65,7 @@ there with the **Run workflow** button.
 | N | I'm done for today (sleep, muscles grow overnight) |
 | F2 | Swap between the cartoon body and the Blender-made character (both animated; the game remembers your pick) |
 | F1 | Controls card (on day 1 it swaps with the first-day tips) |
+| F3 | Change how many AI swole mates are in your crew (3, 0, 1, 2). They train, eat, pose, go to bed and vote at the posedown |
 | Esc | Pause menu (volume sliders, save & quit) and let go of the mouse |
 
 Your progress saves on its own after every set and every night.
