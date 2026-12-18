@@ -59,7 +59,7 @@ there with the **Run workflow** button.
 | J | Work a 4-hour shift for money |
 | B | Shop (1 hour trip). B or Esc to leave |
 | + / - | Chaos level up / down |
-| Up / Down arrows | Change the weight before a set |
+| Up / Down arrows | Change the weight before a set, or pick what to eat at the fridge |
 | Space during a set | Hold to brace, tap in the green to lift, hold to lower |
 | R | Rack the bar (end the set) |
 | N | I'm done for today (sleep, muscles grow overnight) |

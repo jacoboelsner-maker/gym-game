@@ -97,5 +97,32 @@ static func lift(id: String) -> Dictionary:
 	return LIFTS.get(id, {})
 
 
+## Extra foods from the content-data sheet (modules/content-data/data/foods.json).
+## FOODS above wins when an id is in both. Loaded once, on first use.
+const EXTRA_FOODS_PATH := "res://modules/content-data/data/foods.json"
+static var _extra_foods: Dictionary = {}
+static var _extra_loaded := false
+
+
 static func food(id: String) -> Dictionary:
-	return FOODS.get(id, {})
+	var extra: Dictionary = extra_foods().get(id, {})
+	if FOODS.has(id):
+		if extra.has("minutes") and not FOODS[id].has("minutes"):
+			var merged: Dictionary = FOODS[id].duplicate()
+			merged["minutes"] = extra["minutes"]  # eating time from the content sheet
+			return merged
+		return FOODS[id]
+	return extra
+
+
+static func extra_foods() -> Dictionary:
+	if not _extra_loaded:
+		_extra_loaded = true
+		if FileAccess.file_exists(EXTRA_FOODS_PATH):
+			var d = JSON.parse_string(FileAccess.get_file_as_string(EXTRA_FOODS_PATH))
+			if typeof(d) == TYPE_DICTIONARY:
+				for f in d.get("foods", []):
+					if typeof(f) == TYPE_DICTIONARY and f.has("id") and f.has("kcal"):
+						f["tags"] = f.get("tags", [])
+						_extra_foods[str(f["id"])] = f
+	return _extra_foods
