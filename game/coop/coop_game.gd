@@ -196,7 +196,7 @@ func _on_event(event: StringName, data: Dictionary) -> void:
 				return
 			if data["kind"] == "rep":
 				remote.body.do_rep(data["name"])
-				Audio.play(&"rep_grunt", remote.global_position, {"volume_db": -6.0})
+				remote.grunt(false)
 			elif data["kind"] == "pose":
 				remote.body.play_pose(data["name"])
 		&"pr":
@@ -274,14 +274,17 @@ func report() -> String:
 	var bodies := 0
 	var moved := 0
 	var stats_ok := 0
+	var dressed := 0
 	for pid in remotes:
 		var r: CoopRemotePlayer = remotes[pid]
 		if r.body != null:
 			bodies += 1
+		if r.body != null and r.body.get_node_or_null("LookDresser") != null:
+			dressed += 1
 		if r.first_position != Vector3.INF and r.global_position.distance_to(r.first_position) > 0.3:
 			moved += 1
 		if absf(float(r.body_stats.get("arms", -1.0)) - (0.5 + 0.1 * r.slot)) < 0.001:
 			stats_ok += 1
-	return "remotes=%d bodies=%d moved=%d stats_ok=%d flips=%d sim_day=%d crew_money=%d pullup=%s" % [
-		remotes.size(), bodies, moved, stats_ok, day_flips_seen, game.sim.day, Shop.get_crew_money(),
+	return "dressed=%d remotes=%d bodies=%d moved=%d stats_ok=%d flips=%d sim_day=%d crew_money=%d pullup=%s" % [
+		dressed, remotes.size(), bodies, moved, stats_ok, day_flips_seen, game.sim.day, Shop.get_crew_money(),
 		Shop.owns_crew_item("pullup_bar")]

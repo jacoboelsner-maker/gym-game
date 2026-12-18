@@ -45,7 +45,13 @@ func _ready() -> void:
 	body.name = "Body"
 	body.rotation.y = PI   # same as GymPlayer: CartoonBody faces +Z
 	_visual.add_child(body)
-	body.set_colors(body.skin_color, SLOT_SHORTS[slot % SLOT_SHORTS.size()])
+	# Their character-creator look (skin, hair, stache, outfit...). Until it
+	# arrives, wear the slot colour so you can still tell players apart.
+	if Looks.looks.has(peer_id):
+		LookDresser.dress(body, Looks.get_look(peer_id))
+	else:
+		body.set_colors(body.skin_color, SLOT_SHORTS[slot % SLOT_SHORTS.size()])
+	Looks.look_changed.connect(_on_look_changed)
 	if not body_stats.is_empty():
 		body.apply_stats_dict(body_stats, true)
 	_label = Label3D.new()
@@ -56,6 +62,19 @@ func _ready() -> void:
 	_label.outline_size = 12
 	_label.modulate = SLOT_SHORTS[slot % SLOT_SHORTS.size()].lightened(0.3)
 	add_child(_label)
+
+
+func _on_look_changed(pid: int, look: Dictionary) -> void:
+	if pid == peer_id and body:
+		LookDresser.dress(body, look)
+
+
+## Grunt in the voice they picked in the creator.
+func grunt(hard: bool) -> void:
+	if not Looks.looks.has(peer_id):
+		Audio.play(&"max_effort_grunt" if hard else &"rep_grunt", global_position, {"volume_db": -6.0})
+	else:
+		Looks.grunt_for(Looks.get_look(peer_id), hard, global_position)
 
 
 func apply_body_stats(stats: Dictionary) -> void:

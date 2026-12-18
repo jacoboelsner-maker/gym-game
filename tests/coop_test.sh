@@ -23,7 +23,7 @@ grep -h -E "REPORT|JOIN_FAILED|SCRIPT ERROR|BOT_BUY|DAY_FLIP|POSEDOWN" "$LOG"/*.
 fail=0
 for n in host bot1 bot2 bot3; do
   r=$(grep "REPORT" "$LOG/$n.log")
-  for want in "online=true" "players=4" "day=2" "remotes=3" "bodies=3" "moved=3" "stats_ok=3" "flips=1" "pullup=true"; do
+  for want in "online=true" "players=4" "day=2" "dressed=3" "remotes=3" "bodies=3" "moved=3" "stats_ok=3" "flips=1" "pullup=true"; do
     echo "$r" | grep -q -- "$want" || { echo "FAIL: $n missing $want"; fail=1; }
   done
 done
