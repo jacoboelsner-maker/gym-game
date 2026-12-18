@@ -205,7 +205,7 @@ the host's router for internet play).
 - Long playtest (30 scripted days of lifting, eating, posing, work, shop, save/reload, all-nighters): `godot --headless --path . res://tests/playtest.tscn -- --days=30`. Also look for `SCRIPT ERROR` lines in its output.
 - Windows build: `.github/workflows/windows-build.yml` runs on every push to `main` and replaces the `windows-latest` release. Local: `godot --headless --path . --export-release Windows builds/windows/GymGame.exe` (needs the 4.8 export templates). Preset is in `export_presets.cfg` (single .exe with the game data embedded; docs/ and tests/ left out).
 - Co-op tests: `GODOT=godot bash tests/coop_test.sh` (host + 3 bots + a refused 5th, real gym scene;
-  `POSEDOWN=1` also runs the end-of-day vote, `TRANSPORT=fakesteam` runs it over the Steam code with a Steam stand-in, `VOICE=1` checks voice chat;
+  `POSEDOWN=1` also runs the nightly Swolelord vote online (all 4 votes counted, same winner everywhere), `TRANSPORT=fakesteam` runs it over the Steam code with a Steam stand-in, `VOICE=1` checks voice chat;
   voice details: `godot --headless --path . res://tests/voice_test.tscn`) and `GODOT=godot bash tests/coop_lobby_test.sh`
   (menus → locker room → gym). Co-op glue lives in `game/coop/` (see `coop_game.gd` header).
 - Screenshots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/screenshots.tscn -- docs/screenshots`
