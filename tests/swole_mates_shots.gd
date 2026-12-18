@@ -16,6 +16,8 @@ func _ready() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 	get_tree().root.add_child(game)
 	game.tutorial.visible = false
+	check(mates != null and mates.mates.is_empty(), "no swole mates by default (empty gym)")
+	mates.set_count(3)
 	Engine.time_scale = 6.0
 	await _frames(250)
 	Engine.time_scale = 1.0
