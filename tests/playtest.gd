@@ -279,13 +279,10 @@ func _pose() -> void:
 		check(game.sim.hours_left_today() < 0.5, "E at the mirror opens the posing game")
 		return
 	var solo = game.mirror
+	solo.auto_play = true   # a bot holds and releases poses
 	var guard := 0
 	while solo.state == "play" and guard < 4000:
 		guard += 1
-		for n in solo.chart.notes:
-			if absf(float(n["time"]) - solo.song_time) < 0.02 and not n.get("_hit", false):
-				n["_hit"] = true
-				solo.press(int(n["lane"]))
 		solo.step(1.0 / 60.0)
 	solo.close()
 	await _frames(2)
