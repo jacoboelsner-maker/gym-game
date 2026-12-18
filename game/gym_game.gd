@@ -73,6 +73,8 @@ func _ready() -> void:
 		if sim.done_for_day:
 			# Quit while in bed: nothing would ever flip the day (N only toggles). Sleep now.
 			sim.end_day()
+	else:
+		Looks.apply_start_build(sim)   # creator pick: skinny noodle or dad bod
 	sim.body_changed.connect(_on_body_changed)
 	_setup_shop()
 	sim.personal_record.connect(_on_pr)
@@ -123,6 +125,8 @@ func _ready() -> void:
 	UiBus.money_changed.emit(Shop.get_money(PID))
 	UiBus.feed_message.emit("Welcome to the garage. Walk up to a station and press E.", Color.WHITE)
 	_push_stats()
+	# Camera feel, lighting, juice, prompts, start screen, sleep sequence, pause menu.
+	add_child(GamePolish.new(self))
 
 
 # ------------------------------------------------------------------ per frame
@@ -305,7 +309,7 @@ func _on_rep_finished(result: Dictionary) -> void:
 		player.body.do_rep(_set_anim)
 		player.body.add_pump(0.05)
 		var hard := float(result.get("difficulty", 0.0)) > 0.75
-		Audio.play(&"max_effort_grunt" if hard else &"rep_grunt", player.global_position)
+		Looks.grunt(hard, player.global_position)   # creator voice pick
 		NpcEvents.report_noise(player.global_position, 1.0 if hard else 0.4, player)
 		Audio.set_music_intensity(clampf(float(result.get("difficulty", 0.0)) * 1.2, 0.0, 1.0))
 	else:
