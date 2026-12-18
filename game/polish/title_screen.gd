@@ -109,6 +109,7 @@ func _build() -> void:
 	_menu.add_child(_button("CONTINUE  ·  DAY %d" % day if _has_save() else "START LIFTING", UiTheme.LIME, start_game))
 	if _has_save():
 		_menu.add_child(_button("NEW GAME", UiTheme.CYAN, _show_confirm.bind(true)))
+	_menu.add_child(_button("PLAY WITH FRIENDS", UiTheme.PINK, _play_with_friends))
 	_menu.add_child(_button("CONTROLS", UiTheme.YELLOW, func(): polish.prompt_bar.show_help(not polish.prompt_bar.help.visible)))
 	_menu.add_child(_button("QUIT", Color("ff9aa8"), func(): get_tree().quit()))
 
@@ -160,6 +161,12 @@ func _hover(b: Button, s: float) -> void:
 func _show_confirm(on: bool) -> void:
 	_menu.visible = not on
 	_confirm.visible = on
+
+
+## Co-op: host or join from the ui-hud main menu (game/coop/coop_session.gd).
+func _play_with_friends() -> void:
+	CoopSession.get_or_create(get_tree())
+	UiBus.go_to.call_deferred("main_menu")
 
 
 func start_game() -> void:

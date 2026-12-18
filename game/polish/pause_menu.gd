@@ -38,7 +38,9 @@ func _ready() -> void:
 	v.add_child(_button("CONTROLS", UiTheme.YELLOW, func(): polish.prompt_bar.show_help(not polish.prompt_bar.help.visible)))
 	for s in SLIDERS:
 		v.add_child(_slider(s[0], s[1]))
-	if polish.get_tree().current_scene == polish.game:
+	if CoopNet.is_online():
+		v.add_child(_button("SAVE & LEAVE THE GYM", UiTheme.CYAN, _leave_coop))
+	elif polish.get_tree().current_scene == polish.game:
 		v.add_child(_button("SAVE & BACK TO TITLE", UiTheme.CYAN, _to_title))
 	v.add_child(_button("SAVE & QUIT", Color("ff9aa8"), _quit))
 
@@ -61,7 +63,8 @@ func open() -> void:
 	visible = true
 	_was_mouse = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	get_tree().paused = true
+	# In co-op the world keeps running: friends are still lifting.
+	get_tree().paused = not CoopNet.is_online()
 	Audio.duck_music(-8.0, 0.6)
 
 
@@ -86,6 +89,13 @@ func _to_title() -> void:
 	_save()
 	get_tree().paused = false
 	get_tree().reload_current_scene()
+
+
+func _leave_coop() -> void:
+	_save()
+	get_tree().paused = false
+	CoopNet.leave()
+	UiBus.go_to("main_menu")
 
 
 func _quit() -> void:

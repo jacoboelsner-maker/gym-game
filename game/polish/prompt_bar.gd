@@ -12,7 +12,7 @@ const CONTROLS := [
 	["UP/DOWN", "change weight"], ["SPACE", "in a set: MASH to push, HOLD to lower"],
 	["Q", "curls and rows: alternate Q / E"], ["R", "rack the bar (or flop over)"],
 	["J", "work a shift ($)"], ["B", "shop"], ["+/-", "chaos level"],
-	["N", "done for today (sleep)"], ["F2", "Blender character preview"], ["ESC", "pause"],
+	["N", "done for today (sleep)"], ["F2", "swap character"], ["ESC", "pause"],
 ]
 
 var polish: GamePolish

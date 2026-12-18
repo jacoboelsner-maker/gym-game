@@ -59,16 +59,28 @@ there with the **Run workflow** button.
 | J | Work a 4-hour shift for money |
 | B | Shop (1 hour trip). B or Esc to leave |
 | + / - | Chaos level up / down |
-| Up / Down arrows | Change the weight before a set |
+| Up / Down arrows | Change the weight before a set, or pick what to eat at the fridge |
 | Space during a set | MASH to push the bar up, then HOLD to lower it slowly and let go in the green |
 | Q / E during curls and rows | Alternate left, right, left, right to curl (same hand twice = fumble) |
 | R | Rack the bar (end the set) |
 | N | I'm done for today (sleep, muscles grow overnight) |
-| F2 | Swap to the Blender-made character (preview: no animations yet) |
+| F2 | Swap between the cartoon body and the Blender-made character (both animated; the game remembers your pick) |
 | F1 | Controls card (on day 1 it swaps with the first-day tips) |
+| F3 | Change how many AI swole mates are in your crew (starts at 0, then 1, 2, 3). They train, eat, pose, go to bed and vote at the posedown |
 | Esc | Pause menu (volume sliders, save & quit) and let go of the mouse |
 
 Your progress saves on its own after every set and every night.
+
+### Every night: who is the SWOLELORD?
+
+When everyone presses N, the crew (plus gym regulars who've been training too) lines up at the mirror
+under spotlights. Each poser gets a stat card (PRs, sets, calories, overnight gains), everyone votes for
+who looks the most jacked (Left/Right and Enter, never yourself), the judges give their reasons, and
+the winner gets the crown. The Swolelord wears it all next day, gets $100 and +10% posing. Last place
+wakes up Hungry (+15% gains). Every 7 days the week's top Swolelord goes on the Wall of Swole.
+
+![the vote](docs/screenshots/7_swolelord_vote.png)
+![the crowning](docs/screenshots/8_swolelord_crown.png)
 
 ### Xbox controller
 
@@ -104,6 +116,31 @@ and lowering still feed the same form score the sim always used.
 On day 1, tips at the top of the screen walk you through it one step at a time (F1 swaps them for the full controls card).
 
 ![first-day tips](docs/screenshots/7_tutorial.png)
+## Playing with friends (up to 4)
+
+On the title screen click **PLAY WITH FRIENDS**, type your name, then:
+
+1. The host clicks **HOST A GYM**. The locker room shows a **GYM CODE**:
+   that's the host computer's address, like `192.168.1.20`.
+2. Friends click **JOIN THE CREW** and type that address.
+   Playing on the same computer (testing)? Type `LOCAL`.
+3. Everyone clicks **READY UP**, then the host clicks **HIT THE GYM!**
+   Friends can also join after the host is already in the gym.
+4. Each player trains their own body (it saves on their own computer and
+   comes with them to any gym). The **gym fund** and **gym upgrades** belong
+   to the host's gym and are shared. Your own wallet and bag stay yours.
+5. The day only flips when **everyone** has pressed N ("done for today").
+6. **Esc** opens the pause menu (the game keeps running for everyone) with
+   **SAVE & LEAVE THE GYM**.
+
+![four lifters in one gym](docs/screenshots/7_coop.png)
+
+Try 4 players on one computer: in Godot, menu **Debug → Customize Run
+Instances…**, tick **Enable Multiple Instances**, set **4**, press F5.
+
+Over the internet (not the same Wi-Fi) works only if the host forwards UDP
+port 24680 on their router, until Steam lobbies are added (needs the $100
+Steam fee and an App ID).
 
 ## Folder layout
 
@@ -120,9 +157,15 @@ On day 1, tips at the top of the screen walk you through it one step at a time (
 - Engine: Godot 4.8, Jolt physics, Forward+ renderer.
 - Polish layer (camera feel, lighting, juice, start screen, sleep sequence, pause): `game/polish/`, hooked in with one line in `gym_game.gd`. Screenshots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/polish_shots.tscn -- <dir>`
 - Smoke test: `godot --headless --path . res://tests/smoke_test.tscn`
+- Blender character animation test: `godot --headless --path . res://tests/blender_anim_test.tscn` (add `-- <dir>` under xvfb-run with `--rendering-driver opengl3` for screenshots)
+- Swolelord vote rules: `godot --headless --path . -s res://tests/swolelord_test.gd`
+
 - Rep minigame: `game/lifting/tap_lift.gd` (TapLift, extends sim-core's GSRepMinigame, same result fields), drawn by `game/rep_meter.gd`. Test: `godot --headless --path . res://tests/tap_lift_test.tscn`. Controller: `game/controls/pad.gd` (autoload `Pad`), test `res://tests/pad_test.tscn`. Shots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/lift_shots.tscn -- <dir>`
 - Long playtest (30 scripted days of lifting, eating, posing, work, shop, save/reload, all-nighters): `godot --headless --path . res://tests/playtest.tscn -- --days=30`. Also look for `SCRIPT ERROR` lines in its output.
 - Windows build: `.github/workflows/windows-build.yml` runs on every push to `main` and replaces the `windows-latest` release. Local: `godot --headless --path . --export-release Windows builds/windows/GymGame.exe` (needs the 4.8 export templates). Preset is in `export_presets.cfg` (single .exe with the game data embedded; docs/ and tests/ left out).
+- Co-op tests: `GODOT=godot bash tests/coop_test.sh` (host + 3 bots + a refused 5th, real gym scene;
+  `POSEDOWN=1` also runs the end-of-day vote) and `GODOT=godot bash tests/coop_lobby_test.sh`
+  (menus → locker room → gym). Co-op glue lives in `game/coop/` (see `coop_game.gd` header).
 - Screenshots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/screenshots.tscn -- docs/screenshots`
 - The playable scene is `game/gym_game.tscn`; `game/gym_game.gd` is the glue between modules.
 - Never push straight to `main`; open a pull request.

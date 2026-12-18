@@ -69,3 +69,17 @@ No Blender window opens; it runs in the background. Previews are rendered at the
 - `scripts/build_all.py` — runs all of the above
 
 Also runs without the Blender app: `pip install bpy` (Python 3.13), then `python scripts/build_all.py`.
+
+## Animation (Godot, all from code)
+
+`godot/gym_character_animator.gd` (`GymCharacterAnimator`) animates `gym_character.glb` with no
+animation files: it turns the humanoid bones every frame. Poses live in `godot/gym_character_poses.gd`
+as plain angle tables, so a pose is tweaked by changing a number.
+
+- Moves: idle (breathing, blinking, looking around), walk, run, jump/fall, carrying, squat, bench press,
+  deadlift, curl, pull-up, overhead press, eating (drumstick), sleeping and waking up, the 5 mirror flexes,
+  a ragdoll hand-off (the model follows the chaos-physics ragdoll, then gets back up), cartoon squash and stretch.
+- Feet stay planted with two-bone IK; hands reach the bar with arm IK. Held barbell/dumbbells come from `output/equipment/`.
+- Shape keys follow body stats and grow smoothly; pump and flexing bulge muscles; abs fade with fat.
+- In game: F2 swaps between the cartoon body and this character. `game/player.gd` forwards events with `anim_event()`.
+- Preview every pose: `xvfb-run godot --path . --rendering-driver opengl3 -s res://tests/blender_anim_gallery.gd -- /tmp/gallery`

@@ -14,8 +14,18 @@ const PID := "local"
 var shop_ui: Control
 var _shop_layer: CanvasLayer
 var _last_hour := -1.0
-var _mirror_layer: CanvasLayer
+var mirror: MirrorRoutine        # mirror posing routine while it runs
 const MIRROR_PAY := {"S": 80, "A": 50, "B": 30, "C": 15, "D": 5}
+## Nightly Swolelord vote (game/posedown.gd) after every day flip.
+var posedown_enabled := true
+var posedown: Posedown
+## Headless runs (robot playtest) settle the vote at once instead of playing the show.
+var posedown_instant_headless := true
+var _posedown_day := 0
+var mirror_grade_today := ""    # best mirror grade today, gives a small posedown bonus
+var mirror_score_today := 0     # best mirror score today, breaks posedown ties
+## Crown tally, Hungry buff, stat-card counters, Wall of Swole (game/swolelord_perks.gd).
+var swole := SwolelordPerks.new()
 
 ## Gym-level station id -> sim lift id + body animation.
 const STATIONS := {
@@ -26,6 +36,13 @@ const STATIONS := {
 	"pullup": {"lift": "row", "anim": "curl"},
 }
 const USE_RANGE := 1.6
+## What's in the fridge (food ids from sim-core GSData or the content-data sheet).
+## Boiled chicken is first: it's the default and the star. Up/Down picks.
+const FRIDGE := [
+	"boiled_chicken", "chicken_rice_box", "seasoned_chicken", "eggs_6", "oats_pb",
+	"greek_yogurt", "pb_sandwich", "rice_bowl", "protein_shake", "banana", "black_coffee",
+]
+var _fridge_pick := 0
 
 var level: Node3D
 var player: GymPlayer
@@ -36,6 +53,7 @@ var tutorial: GymTutorial
 var mg: GSRepMinigame = TapLift.new()   # controller-style rep (game/lifting/tap_lift.gd)
 var day_flow := GSDayFlow.new()
 var life: DayLife                # random daily events, weekly goals, plate clubs (modules/day-events)
+var mates: SwoleMates            # AI swole mates (game/swole_mates/)
 
 var _target: Dictionary = {}     # what the player can interact with right now
 var _weights := {}               # lift id -> chosen weight (kg)
@@ -82,12 +100,17 @@ func _ready() -> void:
 	player = GymPlayer.new()
 	player.name = "Player"
 	add_child(player)
+	swole.load_file(save_path.get_basename() + "_swolelord.json")
+	Posedown.build_wall(self, swole)
+	Posedown.place_crown.call_deferred(self, swole)
+	player.ragdolled.connect(func(_r): swole.today["ragdolls"] = int(swole.today["ragdolls"]) + 1)
 	var spawns: Array = level.get_player_spawns()
 	if spawns.size() > 0:
 		var s: Node3D = spawns[0]
 		player.global_position = s.global_position + Vector3(0, 0.1, 0)
 		player.set_camera_yaw(s.global_rotation.y + PI)
 	_on_body_changed(sim.get_body_snapshot(), true)
+	_setup_swole_mates()
 
 	var ui := CanvasLayer.new()
 	add_child(ui)
@@ -110,7 +133,7 @@ func _ready() -> void:
 	Chaos.gag.connect(func(text): UiBus.feed_message.emit(text, Color("ff9aa8")))
 	Chaos.player_ragdolled.connect(func(p, _r): NpcEvents.report_chaos(p.global_position, 1.0, p))
 	NpcEvents.npc_barked.connect(_on_npc_bark)
-	UiBus.crew_changed.emit([{name = UiBus.local_name, color_index = 0, pump = 0.0, is_host = true, done_for_day = false, is_local = true}])
+	_emit_crew()
 	life = DayLife.new()
 	life.setup(sim, player, level, save_path, shop_save_path)
 	add_child(life)
@@ -121,6 +144,7 @@ func _ready() -> void:
 	_push_stats()
 	# Camera feel, lighting, juice, prompts, start screen, sleep sequence, pause menu.
 	add_child(GamePolish.new(self))
+	CoopGame.attach_if_online(self)   # co-op glue (game/coop/), solo does nothing
 
 
 # ------------------------------------------------------------------ per frame
@@ -131,7 +155,7 @@ func _process(delta: float) -> void:
 		_next_rep_in -= delta
 		if _next_rep_in <= 0.0 and sim.is_set_active():
 			_begin_rep()
-	if not sim.is_set_active() and _mirror_layer == null and not player.is_ragdoll:
+	if not sim.is_set_active() and mirror == null and posedown == null and not player.is_ragdoll:
 		_find_target()
 	player.interact_claimed = not _target.is_empty()
 	player.strength_kg = sim.base_1rm("deadlift")
@@ -148,7 +172,7 @@ func _find_target() -> void:
 	for n in get_tree().get_nodes_in_group("station_use_point"):
 		var st := str(n.get_meta("station", ""))
 		var d := _flat_dist(p, n.global_position)
-		if d < best_d and STATIONS.has(st):
+		if d < best_d and STATIONS.has(st) and not (mates and mates.spot_busy(n)):
 			best_d = d
 			best = {kind = "station", station = st, node = n}
 	for n in get_tree().get_nodes_in_group("food_spot"):
@@ -171,7 +195,8 @@ func _prompt_text() -> String:
 			var lift: String = STATIONS[_target.station].lift
 			return "[E] %s  %.1f KG    [UP/DOWN] weight" % [GSData.lift(lift)["name"].to_upper(), _weight_for(lift)]
 		"food":
-			return "[E] EAT BOILED CHICKEN"
+			var f := GSData.food(FRIDGE[_fridge_pick])
+			return "[E] EAT %s  %d KCAL %d G PROTEIN    [UP/DOWN] fridge" % [str(f["name"]).to_upper(), int(f["kcal"]), int(f["protein"])]
 		"pose":
 			return "[E] FLEX IN THE MIRROR"
 	return ""
@@ -202,7 +227,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not event.pressed:
 		return
-	if _mirror_layer:
+	if mirror or posedown:
 		return
 	if sim.is_set_active():
 		if k == KEY_R:
@@ -220,11 +245,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_E:
 			if not _target.is_empty():
 				_interact()
+		KEY_F3:
+			var n := mates.cycle_count()
+			UiBus.feed_message.emit("Swole mates in the crew: %d  (F3 to change)" % n, Color.WHITE)
 		KEY_F2:
 			player.toggle_blender_character()
-			UiBus.feed_message.emit("Character: " + ("Blender model (preview, no animations yet)" if player.using_blender else "animated cartoon body"), Color.WHITE)
+			UiBus.feed_message.emit("Character: " + ("Blender model" if player.using_blender else "cartoon body") + " (F2 to swap)", Color.WHITE)
 		KEY_UP, KEY_DOWN:
-			if _target.get("kind", "") == "station":
+			if _target.get("kind", "") == "food":
+				_fridge_pick = posmod(_fridge_pick + (-1 if k == KEY_UP else 1), FRIDGE.size())
+				hud.set_prompt(_prompt_text())
+			elif _target.get("kind", "") == "station":
 				var lift: String = STATIONS[_target.station].lift
 				var min_w := maxf(2.5, float(GSData.lift(lift).get("bar", 0.0)))  # never below the empty bar
 				_weights[lift] = maxf(min_w, _weight_for(lift) + (2.5 if k == KEY_UP else -2.5))
@@ -235,14 +266,21 @@ func _interact() -> void:
 		"station":
 			_start_set(_target.station, _target.node)
 		"food":
-			var r := sim.eat("boiled_chicken", 1, 0.5)
+			var food_id: String = FRIDGE[_fridge_pick]
+			var f := GSData.food(food_id)
+			var r := sim.eat(food_id, 1, 0.5)
 			if not r.get("ok", true) and r["eaten"] == 0 and r.has("reason"):
 				UiBus.feed_message.emit(str(r["reason"]), Color("ff8a1f"))
 			elif r["eaten"] > 0:
-				UiBus.feed_message.emit("*chews boiled chicken sadly* (+31 g protein)", Color.WHITE)
+				if food_id == "boiled_chicken":
+					UiBus.feed_message.emit("*chews boiled chicken sadly* (+31 g protein)", Color.WHITE)
+				else:
+					UiBus.feed_message.emit("*eats %s* (+%d kcal, +%d g protein)" % [str(f["name"]).to_lower(), int(f["kcal"]), int(f["protein"])], Color.WHITE)
 				player.body.kick_jiggle(Vector3(0, -0.5, 0.3))
 				Audio.play(&"eat_chomp", player.global_position)
-				_bump_goal("chicken")
+				player.anim_event(&"eat")
+				if "chicken" in f.get("tags", []):
+					_bump_goal("chicken")
 				tutorial.notify("ate")
 			else:
 				UiBus.feed_message.emit("Your stomach says no. Not one more bite.", Color("ff8a1f"))
@@ -276,6 +314,7 @@ func _start_set(station: String, use_point: Node3D) -> void:
 	var d := station_node.global_position - use_point.global_position
 	var face := atan2(d.x, d.z) if d.length() > 0.05 else use_point.global_rotation.y
 	player.lock_to(use_point.global_position, face)
+	player.anim_event(&"set_start", station)
 	meter.title = "%s  %.1f kg" % [GSData.lift(info.lift)["name"], w]
 	hud.set_prompt("")
 	UiBus.ui_sound.emit("click")
@@ -296,6 +335,7 @@ func _on_rep_finished(result: Dictionary) -> void:
 	tutorial.notify("rep")
 	if result["success"]:
 		player.body.do_rep(_set_anim)
+		player.anim_event(&"rep")
 		player.body.add_pump(0.05)
 		var hard := float(result.get("difficulty", 0.0)) > 0.75
 		Looks.grunt(hard, player.global_position)   # creator voice pick
@@ -308,7 +348,9 @@ func _on_rep_finished(result: Dictionary) -> void:
 		Pad.rumble(0.8, 1.0, 0.6)
 		player.body.kick_jiggle(Vector3(0, -2.0, 0.5))
 		player.body.redness = 1.0
+		swole.today["fails"] = int(swole.today["fails"]) + 1
 		Audio.play(&"plate_drop", player.global_position)
+		player.anim_event(&"rep_fail")
 		# Failed a heavy rep: the bar wins. Ragdoll more the higher the chaos.
 		if Chaos.roll(0.3, 1.0):
 			_ragdoll_after_fail = true
@@ -330,6 +372,8 @@ func _end_set() -> void:
 	UiBus.feed_message.emit("%s: %d reps, form %s" % [GSData.lift(_set_lift)["name"], s["reps"], s["grade"]], Color("7cff4f"))
 	if s["reps"] > 0 and sim.day == day_before:  # passing out flips the day inside end_set
 		_bump_goal("sets")
+		swole.today["sets"] = int(swole.today["sets"]) + 1
+		swole.apply_hungry(sim, s)
 		Audio.play(&"rep_complete")
 	Audio.set_music_intensity(0.0)
 	_weights.erase(_set_lift)
@@ -344,6 +388,7 @@ func _end_set() -> void:
 
 func _on_pr(lift_id: String, kind: String, value: float) -> void:
 	if kind == "weight":
+		swole.today["prs"] = int(swole.today["prs"]) + 1
 		Audio.play(&"personal_record")
 		Audio.play(&"crowd_cheer")
 		UiBus.report_pr(UiBus.local_name, GSData.lift(lift_id)["name"], roundf(value * 2.2046), "LB")
@@ -363,9 +408,11 @@ func _on_done_changed(_done: bool) -> void:
 	# so by the time we get "done = true" the new day has already started. Using the
 	# stale value left the HUD showing "done" and N had to be pressed twice next day.
 	var done := sim.done_for_day
-	UiBus.crew_changed.emit([{name = UiBus.local_name, color_index = 0, pump = player.body.pump, is_host = true, done_for_day = done, is_local = true}])
+	_emit_crew()
 	if done:
 		sim.save_to_file(save_path)
+		if mates:
+			mates.local_went_to_bed()  # bots finish their day off-screen so it can flip
 
 
 func _on_day_flipped(day: int, reports: Dictionary) -> void:
@@ -373,14 +420,20 @@ func _on_day_flipped(day: int, reports: Dictionary) -> void:
 	# Passing out at 2 AM can end the day mid-set: free the player.
 	mg.phase = GSRepMinigame.Phase.IDLE
 	_next_rep_in = -1.0
-	if shop_ui == null and _mirror_layer == null:
+	if shop_ui == null and mirror == null:
 		player.unlock()
 	tutorial.notify("day")
+	player.anim_event(&"sleep")
 	sim.save_to_file(save_path)
 	Shop.save_game(shop_save_path)
-	UiBus.day_flipped.emit(day)
+	if not posedown_enabled:
+		UiBus.day_flipped.emit(day)   # with the posedown on, this waits for the crowning
+	if mates:
+		mates.on_day_flipped()
 	var grown := []
+	swole.last_growth = 0.0
 	for g in report.get("growth", {}).keys():
+		swole.last_growth += float(report["growth"][g]) * 100.0
 		if float(report["growth"][g]) > 0.002:
 			grown.append(g)
 	if report.get("passed_out", false):
@@ -394,6 +447,8 @@ func _on_day_flipped(day: int, reports: Dictionary) -> void:
 		goal.done = false
 	_emit_goals()
 	_on_done_changed(false)
+	if posedown_enabled:
+		_start_posedown(day)   # the night's climax, then the sleep sequence (UiBus.day_flipped)
 
 
 func _on_body_changed(snap: Dictionary, instant := false) -> void:
@@ -421,6 +476,7 @@ func _push_stats() -> void:
 	UiBus.stat_changed.emit("stamina", float(st["endurance"]) * 100.0, 100.0)
 	UiBus.stat_changed.emit("energy", float(st["energy"]), 100.0)
 	var n: Dictionary = st["nutrition"]
+	swole.today["kcal"] = maxf(float(swole.today["kcal"]), float(n["kcal"]))
 	UiBus.stat_changed.emit("hunger", clampf(100.0 * float(n["kcal"]) / maxf(1.0, float(n["kcal_target"])), 0.0, 100.0), 100.0)
 	UiBus.stat_changed.emit("pump", player.body.pump * 100.0, 100.0)
 	var h := float(st["hour"])
@@ -516,7 +572,7 @@ func _add_npc_spot(kind: String, xform: Transform3D, stand: Vector3) -> void:
 ## NPCs talk a lot; show at most one line every 5 s (knockdowns always show).
 func _on_npc_bark(npc: Node, text: String, kind: String) -> void:
 	var now := Time.get_ticks_msec()
-	var important := kind in ["knocked_down", "hit_again", "angry"]
+	var important := kind in ["knocked_down", "hit_again", "angry", "pr", "bed"]
 	if not important and now - _last_bark_ms < 5000:
 		return
 	_last_bark_ms = now
@@ -538,13 +594,19 @@ func _setup_shop() -> void:
 			Audio.play(&"purchase")
 			UiBus.feed_message.emit("Bought: " + item_id.replace("_", " "), Color("7cff4f")))
 	Shop.item_used.connect(_on_item_used)
+	# Supplements, gear and gym upgrades change the sim (strength, recovery, form...).
+	sim.modifier = func(stat: String, base: float) -> float: return Shop.get_stat(PID, stat, base)
 	# Shop timers (supplements, effects) follow the sim's clock.
 	_last_hour = sim.hour
 	sim.clock_changed.connect(func(hour, _left):
 		if hour > _last_hour:
 			Shop.advance_time(hour - _last_hour)
-		_last_hour = hour)
-	sim.day_started.connect(func(_d, _r): _last_hour = sim.hour)
+			_last_hour = hour)
+	# Overnight: the hours asleep count too, so a 7-day steroid cycle is 7 days, not
+	# 7 days of awake time. Runs after growth, so effects still count for that night.
+	sim.day_started.connect(func(_d, _r):
+		Shop.advance_time(maxf(0.0, 24.0 + sim.hour - _last_hour))
+		_last_hour = sim.hour)
 
 
 func _open_shop() -> void:
@@ -596,6 +658,13 @@ func _on_item_used(pid: String, item_id: String, action: String, _item: Dictiona
 		return
 	if action == "consume" and not GSData.food(item_id).is_empty():
 		sim.eat(item_id, 1, 0.5)
+	elif action == "consume":
+		# Non-food supplements (protein powder): their protein/calories land today.
+		for e in _item.get("effects", []):
+			if e.get("stat", "") == "protein_g_add":
+				sim.protein_today += float(e["value"])
+			elif e.get("stat", "") == "calories_add":
+				sim.kcal_today += float(e["value"])
 	Audio.play(&"drink_gulp" if action == "drink" else &"eat_chomp")
 
 
@@ -606,41 +675,34 @@ func _start_mirror_session() -> void:
 	if not c["ok"]:
 		UiBus.feed_message.emit(str(c["reason"]), Color("ff8a1f"))
 		return
-	var snap := sim.get_body_snapshot()
-	var m: Dictionary = snap.get("muscle", {})
-	var avg := 0.0
-	for v in m.values():
-		avg += float(v)
-	avg /= maxf(1.0, m.size())
-	var game: Node2D = preload("res://game/mirror_session.gd").new()
-	game.muscle = clampf(avg * 1.4, 0.0, 1.0)
-	game.fat = float(snap.get("body_fat", 0.2))
-	game.oil = player.body.oil
-	_mirror_layer = CanvasLayer.new()
-	_mirror_layer.layer = 6
-	# The minigame is laid out for 1280x720; scale it to the window.
-	_mirror_layer.scale = Vector2.ONE * (get_viewport().get_visible_rect().size.y / 720.0)
-	add_child(_mirror_layer)
-	_mirror_layer.add_child(game)
-	game.finished.connect(_on_mirror_finished)
-	player.input_locked = true
-	hud.visible = false
-	Audio.stop_music(0.5)
+	# The routine (game/mirror_routine.gd) uses your real 3D body, oil and gear,
+	# a front camera, the gym regulars as the crowd, and hides the HUD itself.
+	var spot: Node3D = _target.get("node")
+	mirror = MirrorRoutine.new()
+	mirror.shop_pid = PID
+	mirror.setup(self, spot)
+	mirror.finished.connect(_on_mirror_finished)
+	add_child(mirror)
+	hud.set_prompt("")
 	Audio.play(&"pose_flex")
 
 
+func _close_mirror_for_posedown() -> void:
+	if mirror:
+		mirror.close()
+
+
 func _on_mirror_finished(result: Dictionary) -> void:
-	if _mirror_layer:
-		_mirror_layer.queue_free()
-		_mirror_layer = null
-	hud.visible = true
-	player.input_locked = false
-	Audio.play_music()
+	mirror = null
+	player.unlock()
 	if result.is_empty():
 		UiBus.feed_message.emit("You walked away from the mirror mid-routine. Coward.", Color.WHITE)
 		return
 	sim.do_activity("posing")
 	var grade := str(result.get("grade", "D"))
+	mirror_score_today = maxi(mirror_score_today, int(result.get("score", 0)))
+	if mirror_grade_today == "" or "SABCD".find(grade) < "SABCD".find(mirror_grade_today):
+		mirror_grade_today = grade
 	var pay: int = MIRROR_PAY.get(grade, 5)
 	Shop.earn(PID, pay, "posing tips")
 	player.body.play_pose("double_biceps")
@@ -651,3 +713,54 @@ func _on_mirror_finished(result: Dictionary) -> void:
 	if grade in ["S", "A"]:
 		Audio.play(&"crowd_cheer")
 	UiBus.feed_message.emit("Mirror routine: grade %s, %d points. Strangers tipped you $%d." % [grade, int(result.get("score", 0)), pay], Color("ffd23f"))
+
+
+# ------------------------------------------------------------------ AI swole mates
+
+func _setup_swole_mates() -> void:
+	mates = SwoleMates.new()
+	mates.name = "SwoleMates"
+	add_child(mates)
+	mates.mate_barked.connect(func(m, text, kind): _on_npc_bark(m, text, "angry" if kind == "fail" else kind))
+	mates.mates_changed.connect(_emit_crew)
+	mates.start(level, day_flow, -1, save_path.get_basename() + "_mates.json")
+
+
+func _emit_crew() -> void:
+	var crew := [{name = UiBus.local_name, color_index = 0, pump = player.body.pump if player else 0.0, is_host = true, done_for_day = sim.done_for_day, is_local = true}]
+	if mates:
+		crew.append_array(mates.crew_entries())
+	UiBus.crew_changed.emit(crew)
+
+
+# ------------------------------------------------------------------ nightly Swolelord vote
+
+## Everyone's done for the day: line up at the mirror and vote for the Swolelord.
+func _start_posedown(day: int) -> void:
+	if posedown:
+		posedown.close()
+	if mirror:
+		_close_mirror_for_posedown()
+	if shop_ui:
+		_close_shop()
+	var stage := Transform3D(Basis.IDENTITY, Vector3(0, 0, -10.3))
+	var spots := get_tree().get_nodes_in_group("pose_spot")
+	if not spots.is_empty():
+		stage.origin = (spots[0] as Node3D).global_position + Vector3(0, 0, 0.3)
+	_posedown_day = day
+	posedown = Posedown.new()
+	posedown.setup(self, day - 1, stage)
+	posedown.finished.connect(_on_posedown_finished)
+	add_child(posedown)
+	mirror_grade_today = ""
+	mirror_score_today = 0
+	if posedown_instant_headless and DisplayServer.get_name() == "headless":
+		posedown.close()
+
+
+func _on_posedown_finished(_standings: Array) -> void:
+	posedown = null
+	Posedown.place_crown(self, swole)
+	Posedown.build_wall(self, swole)
+	UiBus.day_flipped.emit(_posedown_day)   # now the sleep sequence and new-day banner
+	Shop.save_game(shop_save_path)
