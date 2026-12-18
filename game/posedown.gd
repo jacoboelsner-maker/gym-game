@@ -412,17 +412,17 @@ func _side_awards() -> void:
 	var worst_n := 0
 	for c in vote.contestants:
 		var card: Dictionary = c.get("card", {})
-		if best_grow.is_empty() or float(card.get("growth", 0.0)) > float(best_grow["card"].get("growth", 0.0)):
+		if best_grow.is_empty() or float(card.get("growth", 0.0)) > float(best_grow.get("card", {}).get("growth", 0.0)):
 			best_grow = c
 		var n := int(card.get("fails", 0)) + 2 * int(card.get("ragdolls", 0))
 		if n > worst_n:
 			worst_n = n
 			worst = c
-	if not best_grow.is_empty() and float(best_grow["card"].get("growth", 0.0)) > 0.0:
+	if not best_grow.is_empty() and float(best_grow.get("card", {}).get("growth", 0.0)) > 0.0:
 		side_awards.append({"title": "Most Improved", "name": best_grow["name"], "id": best_grow["id"],
-			"why": "+%.1f%% muscle overnight" % float(best_grow["card"]["growth"])})
+			"why": "+%.1f%% muscle overnight" % float(best_grow.get("card", {})["growth"])})
 	if not worst.is_empty():
-		var why := "%d failed reps, %d faceplants" % [int(worst["card"].get("fails", 0)), int(worst["card"].get("ragdolls", 0))]
+		var why := "%d failed reps, %d faceplants" % [int(worst.get("card", {}).get("fails", 0)), int(worst.get("card", {}).get("ragdolls", 0))]
 		side_awards.append({"title": "Biggest Disaster of the Day", "name": worst["name"], "id": worst["id"], "why": why})
 	for aw in side_awards:
 		for r in standings:

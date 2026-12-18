@@ -52,7 +52,7 @@ func _process(_d: float) -> void:
 ## Local player votes for someone.
 func vote(peer_id: int) -> void:
 	if active:
-		CoopNet.request_action(&"posedown_vote", {"for": peer_id})
+		CoopNet.request_action(&"coop_posedown_vote", {"for": peer_id})
 
 
 func _host_start(_day: int) -> void:
@@ -66,19 +66,19 @@ func _host_start(_day: int) -> void:
 	for pid in players:
 		list.append({"peer_id": pid, "name": players[pid]["name"], "slot": players[pid]["slot"]})
 	_votes.clear()
-	CoopNet.broadcast_event(&"posedown_start", {"contestants": list, "seconds": vote_seconds})
+	CoopNet.broadcast_event(&"coop_posedown_start", {"contestants": list, "seconds": vote_seconds})
 	_timer = get_tree().create_timer(vote_seconds)
 	_timer.timeout.connect(_host_finish)
 
 
 func _on_action(pid: int, action: StringName, data: Dictionary) -> void:
-	if action != &"posedown_vote" or not active or not CoopNet.is_host():
+	if action != &"coop_posedown_vote" or not active or not CoopNet.is_host():
 		return
 	var target := int(data.get("for", 0))
 	if target == pid or not CoopNet.get_players().has(target):
 		return
 	_votes[pid] = target
-	CoopNet.broadcast_event(&"posedown_votes", {"cast": _votes.size(), "total": CoopNet.get_players().size()})
+	CoopNet.broadcast_event(&"coop_posedown_votes", {"cast": _votes.size(), "total": CoopNet.get_players().size()})
 	_host_check_done()
 
 
@@ -110,7 +110,7 @@ func _host_finish() -> void:
 	var names := []
 	for w in winners:
 		names.append(CoopNet.get_players()[w]["name"])
-	CoopNet.broadcast_event(&"posedown_result", {"votes": counts, "winners": winners, "winner_name": " & ".join(names)})
+	CoopNet.broadcast_event(&"coop_posedown_result", {"votes": counts, "winners": winners, "winner_name": " & ".join(names)})
 	get_tree().create_timer(result_hold_seconds).timeout.connect(func():
 		if CoopNet.is_host():
 			CoopNet.force_next_day())
@@ -118,14 +118,14 @@ func _host_finish() -> void:
 
 func _on_event(event: StringName, data: Dictionary) -> void:
 	match event:
-		&"posedown_start":
+		&"coop_posedown_start":
 			active = true
 			contestants = data.get("contestants", [])
 			print("POSEDOWN_START n=%d" % contestants.size())
 			started.emit(contestants, float(data.get("seconds", vote_seconds)))
-		&"posedown_votes":
+		&"coop_posedown_votes":
 			votes_changed.emit(int(data.get("cast", 0)), int(data.get("total", 0)))
-		&"posedown_result":
+		&"coop_posedown_result":
 			active = false
 			print("POSEDOWN_RESULT winner=%s" % data.get("winner_name", ""))
 			if str(data.get("winner_name", "")) != "":
