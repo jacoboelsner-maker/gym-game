@@ -64,13 +64,13 @@ there with the **Run workflow** button.
 | R | Rack the bar (end the set) |
 | N | I'm done for today (sleep, muscles grow overnight) |
 | F2 | Swap to the Blender-made character (preview: no animations yet) |
-| F1 | Hide or show the first-day tips |
+| F1 | Controls card (on day 1 it swaps with the first-day tips) |
 | F3 | Change how many AI swole mates are in your crew (3, 0, 1, 2). They train, eat, pose, go to bed and vote at the posedown |
-| Esc | Let go of the mouse |
+| Esc | Pause menu (volume sliders, save & quit) and let go of the mouse |
 
 Your progress saves on its own after every set and every night.
 
-On day 1, tips at the top of the screen walk you through it one step at a time (F1 hides them).
+On day 1, tips at the top of the screen walk you through it one step at a time (F1 swaps them for the full controls card).
 
 ![first-day tips](docs/screenshots/7_tutorial.png)
 
@@ -87,6 +87,7 @@ On day 1, tips at the top of the screen walk you through it one step at a time (
 ## For developers
 
 - Engine: Godot 4.8, Jolt physics, Forward+ renderer.
+- Polish layer (camera feel, lighting, juice, start screen, sleep sequence, pause): `game/polish/`, hooked in with one line in `gym_game.gd`. Screenshots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/polish_shots.tscn -- <dir>`
 - Smoke test: `godot --headless --path . res://tests/smoke_test.tscn`
 - Long playtest (30 scripted days of lifting, eating, posing, work, shop, save/reload, all-nighters): `godot --headless --path . res://tests/playtest.tscn -- --days=30`. Also look for `SCRIPT ERROR` lines in its output.
 - Windows build: `.github/workflows/windows-build.yml` runs on every push to `main` and replaces the `windows-latest` release. Local: `godot --headless --path . --export-release Windows builds/windows/GymGame.exe` (needs the 4.8 export templates). Preset is in `export_presets.cfg` (single .exe with the game data embedded; docs/ and tests/ left out).

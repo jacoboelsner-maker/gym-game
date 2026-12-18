@@ -35,7 +35,8 @@ var meter: RepMeter
 var tutorial: GymTutorial
 var mg := GSRepMinigame.new()
 var day_flow := GSDayFlow.new()
-var mates: SwoleMates   # AI swole mates (game/swole_mates/)
+var life: DayLife                # random daily events, weekly goals, plate clubs (modules/day-events)
+var mates: SwoleMates            # AI swole mates (game/swole_mates/)
 
 var _target: Dictionary = {}     # what the player can interact with right now
 var _weights := {}               # lift id -> chosen weight (kg)
@@ -66,6 +67,8 @@ func _ready() -> void:
 		if sim.done_for_day:
 			# Quit while in bed: nothing would ever flip the day (N only toggles). Sleep now.
 			sim.end_day()
+	else:
+		Looks.apply_start_build(sim)   # creator pick: skinny noodle or dad bod
 	sim.body_changed.connect(_on_body_changed)
 	_setup_shop()
 	sim.personal_record.connect(_on_pr)
@@ -109,10 +112,16 @@ func _ready() -> void:
 	Chaos.player_ragdolled.connect(func(p, _r): NpcEvents.report_chaos(p.global_position, 1.0, p))
 	NpcEvents.npc_barked.connect(_on_npc_bark)
 	_emit_crew()
-	UiBus.goals_changed.emit(_goals)
+	life = DayLife.new()
+	life.setup(sim, player, level, save_path, shop_save_path)
+	add_child(life)
+	life.board_changed.connect(_emit_goals)
+	_emit_goals()
 	UiBus.money_changed.emit(Shop.get_money(PID))
 	UiBus.feed_message.emit("Welcome to the garage. Walk up to a station and press E.", Color.WHITE)
 	_push_stats()
+	# Camera feel, lighting, juice, prompts, start screen, sleep sequence, pause menu.
+	add_child(GamePolish.new(self))
 
 
 # ------------------------------------------------------------------ per frame
@@ -288,7 +297,7 @@ func _on_rep_finished(result: Dictionary) -> void:
 		player.body.do_rep(_set_anim)
 		player.body.add_pump(0.05)
 		var hard := float(result.get("difficulty", 0.0)) > 0.75
-		Audio.play(&"max_effort_grunt" if hard else &"rep_grunt", player.global_position)
+		Looks.grunt(hard, player.global_position)   # creator voice pick
 		NpcEvents.report_noise(player.global_position, 1.0 if hard else 0.4, player)
 		Audio.set_music_intensity(clampf(float(result.get("difficulty", 0.0)) * 1.2, 0.0, 1.0))
 	else:
@@ -382,7 +391,7 @@ func _on_day_flipped(day: int, reports: Dictionary) -> void:
 	for goal in _goals:
 		goal.progress = 0
 		goal.done = false
-	UiBus.goals_changed.emit(_goals)
+	_emit_goals()
 	_on_done_changed(false)
 
 
@@ -422,7 +431,12 @@ func _bump_goal(id: String) -> void:
 		if goal.id == id:
 			goal.progress = mini(goal.progress + 1, goal.target)
 			goal.done = goal.progress >= goal.target
-	UiBus.goals_changed.emit(_goals)
+	_emit_goals()
+
+
+## Daily goals plus the event / weekly / plate-club notes from DayLife.
+func _emit_goals() -> void:
+	UiBus.goals_changed.emit(_goals + (life.board_goals() if life else []))
 
 
 ## Loose Blender-made plates and dumbbells on the floor, as rigid bodies for chaos.
@@ -631,6 +645,7 @@ func _on_mirror_finished(result: Dictionary) -> void:
 	player.body.play_pose("double_biceps")
 	player.body.add_pump(0.2)
 	_bump_goal("pose")
+	life.note("pose")
 	tutorial.notify("posed")
 	if grade in ["S", "A"]:
 		Audio.play(&"crowd_cheer")

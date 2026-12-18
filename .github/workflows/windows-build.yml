@@ -49,7 +49,17 @@ jobs:
           ls -la "$tdir"
 
       - name: Prepare the project (first-time import)
-        run: timeout 600 "$GODOT" --headless --path . --import
+        # Godot 4.8 sometimes crashes during a headless first import
+        # ("double free or corruption"). It picks up where it left off, so
+        # try up to 3 times before giving up.
+        run: |
+          for attempt in 1 2 3; do
+            if timeout 600 "$GODOT" --headless --path . --import; then
+              exit 0
+            fi
+            echo "::warning::Godot import attempt $attempt crashed, retrying"
+          done
+          exit 1
 
       - name: Check the game still starts
         run: timeout 300 "$GODOT" --headless --path . res://tests/smoke_test.tscn
