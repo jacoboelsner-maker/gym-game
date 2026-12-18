@@ -25,7 +25,7 @@ sleep 3
 "$GODOT" --headless --path "$DIR" res://game/coop/start.tscn -- --join=$JOIN $EXTRA --name=Fifth --autoquit=4 >"$LOG/fifth.log" 2>&1 &
 wait
 echo "== logs in $LOG"
-grep -h -E "REPORT|JOIN_FAILED|SCRIPT ERROR|BOT_BUY|BOT_GRAB|DAY_FLIP|POSEDOWN" "$LOG"/*.log
+grep -h -E "REPORT|JOIN_FAILED|SCRIPT ERROR|BOT_BUY|BOT_GRAB|DAY_FLIP|SWOLELORD" "$LOG"/*.log
 fail=0
 for n in host bot1 bot2 bot3; do
   r=$(grep "REPORT" "$LOG/$n.log")
@@ -57,9 +57,10 @@ funds=$(grep -h -o "crew_money=[0-9-]*" "$LOG"/host.log "$LOG"/bot*.log | sort -
 before=$(sed -n '/DAY_FLIP/q;p' "$LOG/host.log" | grep -c "DAY_DONE .*done=true")
 [ "$before" = 4 ] || { echo "FAIL: day flipped after $before/4 players were done"; fail=1; }
 if [ -n "${POSEDOWN:-}" ]; then
-  grep -q "POSEDOWN_RESULT winner=Host & Bot1 & Bot2 & Bot3\|POSEDOWN_RESULT winner=" "$LOG/host.log" || { echo "FAIL: no posedown result"; fail=1; }
-  a=$(grep -n "POSEDOWN_RESULT" "$LOG/host.log" | cut -d: -f1); b=$(grep -n "DAY_FLIP" "$LOG/host.log" | cut -d: -f1)
-  [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] || { echo "FAIL: day flipped before the posedown vote finished"; fail=1; }
+  # The real nightly Swolelord vote: all 4 votes counted, same winner on every screen.
+  w=$(grep -h -o "SWOLELORD winner=[^ ]* human_votes=[0-9]*" "$LOG"/host.log "$LOG"/bot*.log | sort | uniq -c)
+  echo "$w"
+  [ "$(echo "$w" | wc -l)" = 1 ] && echo "$w" | grep -q "4 SWOLELORD.*human_votes=4" || { echo "FAIL: Swolelord vote differs between screens or lost votes"; fail=1; }
 fi
 grep -q "JOIN_FAILED lobby_full" "$LOG/fifth.log" || { echo "FAIL: 5th player was not refused"; fail=1; }
 if grep -q "SCRIPT ERROR" "$LOG"/*.log; then echo "FAIL: script errors"; grep -h -A3 "SCRIPT ERROR" "$LOG"/*.log | head -20; fail=1; fi
