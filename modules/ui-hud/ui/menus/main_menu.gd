@@ -62,7 +62,7 @@ func _ready() -> void:
 	center.add_child(_buttons)
 	_add_button("HostButton", "HOST A GYM", UiTheme.YELLOW, _on_host)
 	_add_button("JoinButton", "JOIN THE CREW", UiTheme.CYAN, _on_join)
-	_add_button("SoloButton", "TRAIN SOLO", Color("ffb3e6"), _on_solo)
+	_add_button("SoloButton", "BACK TO SOLO", Color("ffb3e6"), _on_solo)
 	_add_button("SettingsButton", "SETTINGS", UiTheme.LIME, _on_settings)
 	_add_button("QuitButton", "GO HOME (QUIT)", Color("ff9aa8"), func(): get_tree().quit())
 

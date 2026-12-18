@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "notes": [
+    "Weekly goals. Each in-game week (7 days: days 1-7, 8-14, ...) picks 'per_week' goals from this pool at random.",
+    "kind: sets, reps, chicken, food, pose, pr, volume (kg moved, weight x reps), lift_sets (+ lift), days_trained, early_bed, grade (sets graded A or S).",
+    "target grows each week: target + grow_per_week x (week - 1), capped at max. reward: money (also grows by reward_grow_per_week).",
+    "text: {n} is replaced by the target. All numbers are guesses."
+  ],
+  "per_week": 2,
+  "pool": [
+    {"id": "w_sets", "kind": "sets", "target": 15, "grow_per_week": 3, "max": 40, "text": "This week: {n} sets", "reward": 80, "reward_grow_per_week": 10},
+    {"id": "w_reps", "kind": "reps", "target": 120, "grow_per_week": 20, "max": 400, "text": "This week: {n} reps", "reward": 80, "reward_grow_per_week": 10},
+    {"id": "w_chicken", "kind": "chicken", "target": 15, "grow_per_week": 3, "max": 40, "text": "This week: eat {n} chicken breasts", "reward": 70, "reward_grow_per_week": 10},
+    {"id": "w_pr", "kind": "pr", "target": 3, "grow_per_week": 0, "max": 3, "text": "This week: hit {n} PRs", "reward": 120, "reward_grow_per_week": 15},
+    {"id": "w_days", "kind": "days_trained", "target": 4, "grow_per_week": 0, "max": 4, "text": "This week: train on {n} different days", "reward": 100, "reward_grow_per_week": 10},
+    {"id": "w_volume", "kind": "volume", "target": 8000, "grow_per_week": 2000, "max": 40000, "text": "This week: move {n} kg", "reward": 90, "reward_grow_per_week": 15},
+    {"id": "w_pose", "kind": "pose", "target": 4, "grow_per_week": 1, "max": 8, "text": "This week: {n} mirror sessions", "reward": 60, "reward_grow_per_week": 5},
+    {"id": "w_grade", "kind": "grade", "target": 5, "grow_per_week": 2, "max": 20, "text": "This week: {n} sets with A or S form", "reward": 90, "reward_grow_per_week": 10},
+    {"id": "w_sleep", "kind": "early_bed", "target": 3, "grow_per_week": 0, "max": 3, "text": "This week: bed before 11 PM {n} times", "reward": 70, "reward_grow_per_week": 5},
+    {"id": "w_legs", "kind": "lift_sets", "lift": "squat", "target": 6, "grow_per_week": 1, "max": 15, "text": "This week: don't skip legs, {n} squat sets", "reward": 80, "reward_grow_per_week": 10}
+  ]
+}

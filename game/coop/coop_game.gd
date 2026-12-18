@@ -16,7 +16,6 @@ extends Node
 
 const SEND_HZ := 20.0
 const RemotePlayer := preload("res://game/coop/remote_player.gd")
-const PauseMenu := preload("res://modules/ui-hud/ui/menus/pause_menu.gd")
 const ShopSync := preload("res://game/coop/coop_shop_sync.gd")
 const Posedown := preload("res://game/coop/coop_posedown.gd")
 
@@ -26,7 +25,6 @@ var shop_sync: Node
 var posedown: Node
 var _send_accum := 0.0
 var _last_sent_stats := {}
-var _pause: Control
 var _bot_t := 0.0
 var _bot_dir := Vector2.ZERO
 var _bot_events := {}
@@ -101,13 +99,6 @@ func _ready() -> void:
 			var mine: Array = list.filter(func(c): return c.peer_id == CoopNet.local_peer_id())
 			var i: int = list.find(mine[0]) if mine.size() > 0 else 0
 			posedown.vote(list[(i + 1) % list.size()].peer_id))
-
-	# Leave button: the ui-hud pause menu (Esc), world keeps running.
-	var layer := CanvasLayer.new()
-	layer.layer = 10
-	add_child(layer)
-	_pause = PauseMenu.new()
-	layer.add_child(_pause)
 
 	UiBus.feed_message.emit(("You're hosting. Friends join with address %s" % UiBus.lobby_code) if CoopNet.is_host()
 		else "Joined %s's gym." % _name_of(1), Color("ffd23f"))
@@ -242,9 +233,6 @@ func _push_crew() -> void:
 func _process(_delta: float) -> void:
 	if Engine.get_process_frames() % 30 == 0:
 		_push_crew()
-	# Esc closes the shop / mirror first; only open the pause menu otherwise.
-	if _pause:
-		_pause.set_process_unhandled_input(game.shop_ui == null and game._mirror_layer == null)
 
 
 func _name_of(pid: int) -> String:

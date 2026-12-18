@@ -23,10 +23,14 @@ grep -h -E "REPORT|JOIN_FAILED|SCRIPT ERROR|BOT_BUY|DAY_FLIP|POSEDOWN" "$LOG"/*.
 fail=0
 for n in host bot1 bot2 bot3; do
   r=$(grep "REPORT" "$LOG/$n.log")
-  for want in "online=true" "players=4" "day=2" "remotes=3" "bodies=3" "moved=3" "stats_ok=3" "flips=1" "crew_money=725" "pullup=true"; do
+  for want in "online=true" "players=4" "day=2" "remotes=3" "bodies=3" "moved=3" "stats_ok=3" "flips=1" "pullup=true"; do
     echo "$r" | grep -q -- "$want" || { echo "FAIL: $n missing $want"; fail=1; }
   done
 done
+# Gym fund: host added 1000, Bot1 bought the 300 pull-up bar, Bot2 earned 100 (25 to the fund);
+# daily random events can add a little. Must be the same number on every screen.
+funds=$(grep -h -o "crew_money=[0-9-]*" "$LOG"/host.log "$LOG"/bot*.log | sort -u)
+[ "$(echo "$funds" | wc -l)" = 1 ] && [ "${funds#crew_money=}" -ge 700 ] || { echo "FAIL: gym fund differs between players: $funds"; fail=1; }
 before=$(sed -n '/DAY_FLIP/q;p' "$LOG/host.log" | grep -c "DAY_DONE .*done=true")
 [ "$before" = 4 ] || { echo "FAIL: day flipped after $before/4 players were done"; fail=1; }
 if [ -n "${POSEDOWN:-}" ]; then
