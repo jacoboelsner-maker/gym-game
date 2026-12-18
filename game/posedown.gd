@@ -75,6 +75,7 @@ var _dimmed: Array = []         # [light, old_energy]
 var _hidden: Array = []         # nodes we hid for the show
 var _old_cam: Camera3D
 var _online := false
+var _last_stick := 0.0
 var _is_host := true
 
 
@@ -254,10 +255,24 @@ func _set_state(s: String) -> void:
 			_spotlight(standings[0]["id"])
 
 
+## Xbox pad -> the same keys: D-pad left/right pick, A votes / continues, Start skips.
+const PAD_KEYS := {JOY_BUTTON_DPAD_LEFT: KEY_LEFT, JOY_BUTTON_DPAD_RIGHT: KEY_RIGHT, JOY_BUTTON_A: KEY_E,
+	JOY_BUTTON_START: KEY_ENTER, JOY_BUTTON_B: KEY_ESCAPE}
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey) or not event.pressed or event.echo:
+	var k: int = KEY_NONE
+	if event is InputEventJoypadButton and event.pressed:
+		k = PAD_KEYS.get(event.button_index, KEY_NONE)
+	elif event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_X and absf(event.axis_value) > 0.6:
+		if absf(_last_stick) <= 0.6:
+			k = KEY_RIGHT if event.axis_value > 0.0 else KEY_LEFT
+	elif event is InputEventKey and event.pressed and not event.echo:
+		k = event.keycode
+	if event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_X:
+		_last_stick = event.axis_value
+	if k == KEY_NONE:
 		return
-	var k: int = event.keycode
 	var confirm := k in [KEY_ENTER, KEY_KP_ENTER, KEY_E, KEY_SPACE]
 	get_viewport().set_input_as_handled()
 	match state:
@@ -722,7 +737,7 @@ func _draw_ui() -> void:
 	var sub := "Day %d. Who is the SWOLELORD?" % day
 	match state:
 		"vote":
-			sub = "VOTE! Who looks the most jacked?  [Left/Right] pick  [Enter] vote   %ds" % int(ceil(maxf(0.0, VOTE_SEC - _t)))
+			sub = "VOTE! Who looks the most jacked?  [Left/Right] pick  [Enter / A] vote   %ds" % int(ceil(maxf(0.0, VOTE_SEC - _t)))
 			if vote.has_voted(local_id):
 				sub = "Vote locked in. The judges are deliberating..."
 		"reveal":
@@ -769,7 +784,7 @@ func _draw_ui() -> void:
 			_text(o, f, Vector2(960, 900), "+$%d prize. Wear the crown all day tomorrow (+10%% posing)." % prize_paid, 32, Color("7cff4f"), true)
 		elif standings[0]["id"] != local_id:
 			_text(o, f, Vector2(960, 900), "Not tonight. Eat, sleep, lift, come back bigger.", 30, Color.WHITE, true)
-		_text(o, f, Vector2(960, 1010), "[Enter] start the new day", 26, Color(1, 1, 1, 0.7), true)
+		_text(o, f, Vector2(960, 1010), "[Enter / A] start the new day", 26, Color(1, 1, 1, 0.7), true)
 
 
 func _draw_card(o: CanvasItem, f: Font, c: Dictionary, at: Vector2) -> void:

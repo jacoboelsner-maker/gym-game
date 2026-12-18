@@ -64,6 +64,7 @@ UiBus="*res://modules/ui-hud/ui/ui_bus.gd"
 Chaos="*res://modules/chaos-physics/chaos/chaos.gd"
 Audio="*res://modules/audio/audio/audio_manager.gd"
 Looks="*res://game/creator/looks.gd"
+Pad="*res://game/controls/pad.gd"
 
 [layer_names]
 
