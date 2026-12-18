@@ -12,21 +12,19 @@ extends Node
 ##     CoopNet keeps the flags; this file runs each player's own sleep on flip.
 ##   - Shop: each player keeps their own wallet and bag; the host owns the
 ##     shared gym fund and the gym upgrades, and sends them to everyone.
-##   - Posedown vote (optional, end of day): see CoopPosedown.
+##   - Nightly Swolelord vote: game/posedown.gd runs it (host counts the votes).
 ##   - Proximity voice chat: see CoopVoice (child "Voice").
 ##   - Thrown plates/props and NPCs: see CoopWorldSync (child "World").
 
 const SEND_HZ := 20.0
 const RemotePlayer := preload("res://game/coop/remote_player.gd")
 const ShopSync := preload("res://game/coop/coop_shop_sync.gd")
-const Posedown := preload("res://game/coop/coop_posedown.gd")
 const Voice := preload("res://game/coop/coop_voice.gd")
 const WorldSync := preload("res://game/coop/coop_world_sync.gd")
 
 var game: Node3D                  # the gym_game.gd root
 var remotes: Dictionary = {}      # peer_id -> CoopRemotePlayer
 var shop_sync: Node
-var posedown: Node
 var voice: CoopVoice
 var world: CoopWorldSync
 var _send_accum := 0.0
@@ -96,9 +94,6 @@ func _ready() -> void:
 	shop_sync = ShopSync.new()
 	shop_sync.name = "ShopSync"
 	add_child(shop_sync)
-	posedown = Posedown.new()
-	posedown.name = "Posedown"
-	add_child(posedown)
 	world = WorldSync.new()
 	world.name = "World"
 	world.game = game
@@ -120,13 +115,9 @@ func _ready() -> void:
 			return f
 	add_child(voice)
 	if CoopSession.current() and CoopSession.current().args.has("posedown"):
-		# Test: turn the vote on; each bot votes for the next player.
-		CoopPosedown.enabled = true
-		CoopPosedown.result_hold_seconds = 1.0
-		posedown.started.connect(func(list, _s):
-			var mine: Array = list.filter(func(c): return c.peer_id == CoopNet.local_peer_id())
-			var i: int = list.find(mine[0]) if mine.size() > 0 else 0
-			posedown.vote(list[(i + 1) % list.size()].peer_id))
+		# Test: run the real Swolelord vote headless, fast-forwarded; each
+		# bot votes for the player to its right.
+		game.posedown_instant_headless = false
 
 	UiBus.feed_message.emit(("You're hosting. Friends join with address %s" % UiBus.lobby_code) if CoopNet.is_host()
 		else "Joined %s's gym." % _name_of(1), Color("ffd23f"))
@@ -191,6 +182,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if CoopSession.current() and CoopSession.current().args.has("bot"):
 		_bot_tick(delta)
+		_bot_posedown()
 	_send_accum += delta
 	if _send_accum < 1.0 / SEND_HZ:
 		return
@@ -310,6 +302,23 @@ func _bot_tick(delta: float) -> void:
 				game.player.throw()
 				print("BOT_THROW"))
 	_bot_once("done", 6.0 + slot * 0.4, func(): UiBus.day_done_requested.emit(true))
+
+
+## Test: hurry the Swolelord show along and print what this screen saw.
+func _bot_posedown() -> void:
+	var pd: Posedown = game.posedown
+	if pd == null or not is_instance_valid(pd) or not pd.is_inside_tree():
+		return
+	if not pd.auto_play:
+		pd.auto_play = true
+		pd.finished.connect(func(st: Array):
+			var humans := 0
+			for id in pd.vote.votes:
+				if pd.vote.human_voter_ids().has(id):
+					humans += 1
+			print("SWOLELORD winner=%s human_votes=%d" % [str(st[0]["name"]).replace(" ", "_"), humans]))
+	if pd.state in ["intro", "showcase", "reveal", "crown"]:
+		pd._skip()
 
 
 func _bot_once(key: String, at: float, f: Callable) -> void:

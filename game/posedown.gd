@@ -10,9 +10,10 @@ extends Node3D
 ## confetti, crowd roar, prize money and +1 on the all-time Swolelord tally.
 ##
 ## Single player: you vs gym regulars who have also been training, judged by
-## the regulars plus two guest judges. Co-op (hooks written, not yet tested
-## online): the host owns the PosedownVote and sends it to clients; clients send
-## their vote with CoopNet.request_action(&"posedown_vote", {target}).
+## the regulars plus two guest judges. Co-op (tested with 4 players, see
+## tests/coop_test.sh POSEDOWN=1): the host owns the PosedownVote and sends it
+## to clients; clients send their vote with
+## CoopNet.request_action(&"posedown_vote", {target}).
 ##
 ## Actions (rebindable): vote_prev/vote_next or vote_pick_1..4 pick, vote_confirm votes, vote_skip skips ahead.
 
@@ -889,7 +890,8 @@ func _bind_net() -> void:
 
 
 func _on_net_action(peer_id: int, action: StringName, data: Dictionary) -> void:
-	if action != &"posedown_vote" or state != "vote":
+	# Friends' screens run a little ahead or behind, so take votes until the reveal.
+	if action != &"posedown_vote" or not (state in ["intro", "showcase", "vote"]):
 		return
 	var r := vote.cast(str(peer_id), str(data.get("target", "")))
 	if r["ok"]:
