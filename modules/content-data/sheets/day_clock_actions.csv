@@ -1,0 +1,16 @@
+id,name,minutes,energy,note
+working_set,Working set,"per exercise (exercises.json minutes_per_set, 6 to 12)",per exercise,
+warmup,Warm-up / stretching,15,2,
+cardio,Cardio session,per cardio item (20 to 30),per cardio item,
+eat_meal,Eat a meal,per food (foods.json minutes x servings),0,
+cook_meal_prep,Cook meal prep (4 boxes),60,3,cheaper per box than store food; needs a kitchen corner upgrade later (guess)
+mirror_posing,Mirror posing session,15,2,
+shop_visit,Visit the supply store,30,1,includes walking there and back; buying more items costs no extra time
+online_order,Order online,5,0,"arrives next morning, +10% price (delivery fee)"
+gym_upgrade_install,Install gym equipment,60,5,"co-op: each extra helper cuts it by 15 min, min 15. Comedy: someone always gets crushed by the box."
+job_shift,Work a shift,240,15,
+travel,Travel across the block,15,1,
+shower,Shower,10,0,clears 'stinky' (NPCs keep away when you skip it)
+nap,Power nap,60,-20,negative energy = restores 20; also recovers fatigue like 1 h of sleep at quality 0.6
+event,Event / competition,210,25,
+free_actions,"Chat, emote, prank, pose for friends",0,0,

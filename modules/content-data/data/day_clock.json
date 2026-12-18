@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "notes": [
+    "Jacob's rule: every set and action moves the clock; a day only fits so many actions, then you sleep and start the next day.",
+    "Times are in-game minutes. The day runs 06:00 to 24:00 (1080 min). Staying up to 02:00 is allowed with penalties, then you pass out (ragdoll).",
+    "Energy (0..100) is the second limit: it caps how many GOOD sets fit, even if the clock has room.",
+    "action ids are for the HUD/clock module. 'free' actions (chat, emote, prank) cost 0 so co-op friends can goof while waiting.",
+    "All numbers are guesses. The pacing sim in tools/ uses this file."
+  ],
+  "day": {
+    "wake_hour": 6.0,
+    "soft_end_hour": 24.0,
+    "pass_out_hour": 26.0,
+    "minutes_per_day": 1080,
+    "late_penalty": {
+      "per_hour_after_midnight": {"sleep_quality": -0.15, "next_day_energy": -8, "mood": -3},
+      "pass_out": {"sleep_quality": -0.4, "next_day_energy": -20, "comedy_event": "passed_out", "lose_money_pct": 0, "note": "wake up wherever you dropped; never costs real progress"}
+    },
+    "sleep": {
+      "ideal_hours": 8.0,
+      "wake_rule": "wake at 06:00 the next day if you sleep before 22:00; otherwise wake after the hours you chose, so late nights eat into tomorrow",
+      "quality_base": 0.75,
+      "quality_mods": {"good_bed": 0.1, "air_conditioning": 0.05, "late_coffee": -0.15, "weed_joint": 0.05, "dirty_bulk_food_coma": -0.05}
+    },
+    "real_minutes_per_day_target": 25
+  },
+  "energy": {
+    "start_of_day": 100,
+    "after_bad_sleep_min": 60,
+    "regen_per_awake_hour": 1.0,
+    "low_energy_threshold": 25,
+    "low_energy_effect": "form window shrinks 30%, rep difficulty +0.15, injury risk x1.5 (guess)",
+    "zero_energy_effect": "can't start a set; can still eat, pose, chat, shop"
+  },
+  "actions": [
+    {"id": "working_set",    "name": "Working set",            "minutes": "per exercise (exercises.json minutes_per_set, 6 to 12)", "energy": "per exercise"},
+    {"id": "warmup",         "name": "Warm-up / stretching",   "minutes": 15,  "energy": 2},
+    {"id": "cardio",         "name": "Cardio session",         "minutes": "per cardio item (20 to 30)", "energy": "per cardio item"},
+    {"id": "eat_meal",       "name": "Eat a meal",             "minutes": "per food (foods.json minutes x servings)", "energy": 0},
+    {"id": "cook_meal_prep", "name": "Cook meal prep (4 boxes)","minutes": 60, "energy": 3, "makes": {"chicken_rice_box": 4}, "cost_money": 14, "note": "cheaper per box than store food; needs a kitchen corner upgrade later (guess)"},
+    {"id": "mirror_posing",  "name": "Mirror posing session",  "minutes": 15,  "energy": 2, "mood": 4},
+    {"id": "shop_visit",     "name": "Visit the supply store", "minutes": 30,  "energy": 1, "note": "includes walking there and back; buying more items costs no extra time"},
+    {"id": "online_order",   "name": "Order online",           "minutes": 5,   "energy": 0, "note": "arrives next morning, +10% price (delivery fee)"},
+    {"id": "gym_upgrade_install","name": "Install gym equipment","minutes": 60, "energy": 5, "note": "co-op: each extra helper cuts it by 15 min, min 15. Comedy: someone always gets crushed by the box."},
+    {"id": "job_shift",      "name": "Work a shift",           "minutes": 240, "energy": 15, "pay": "see progression.json economy"},
+    {"id": "travel",         "name": "Travel across the block","minutes": 15,  "energy": 1},
+    {"id": "shower",         "name": "Shower",                 "minutes": 10,  "energy": 0, "mood": 2, "note": "clears 'stinky' (NPCs keep away when you skip it)"},
+    {"id": "nap",            "name": "Power nap",              "minutes": 60,  "energy": -20, "note": "negative energy = restores 20; also recovers fatigue like 1 h of sleep at quality 0.6"},
+    {"id": "event",          "name": "Event / competition",    "minutes": 210, "energy": 25},
+    {"id": "free_actions",   "name": "Chat, emote, prank, pose for friends", "minutes": 0, "energy": 0}
+  ],
+  "budget_examples": {
+    "notes": "How a day fills up. Totals are in-game minutes out of 1080.",
+    "rows": [
+      {"id": "gym_rat_day", "label": "Gym rat (no job)", "plan": {"warmup": 1, "working_sets": 18, "meals": 5, "mirror_posing": 1, "shower": 1, "cook_meal_prep": 1}, "approx_minutes": 445, "note": "lots of clock left: energy (18 sets ~ 80 energy) and fatigue are the real cap"},
+      {"id": "normal_day",  "label": "Normal day",       "plan": {"job_shift": 1, "travel": 2, "warmup": 1, "working_sets": 14, "meals": 4, "mirror_posing": 1, "shower": 1}, "approx_minutes": 560},
+      {"id": "busy_day",    "label": "Double shift",     "plan": {"job_shift": 2, "travel": 4, "warmup": 1, "working_sets": 8, "meals": 4, "shower": 1}, "approx_minutes": 735, "note": "fits, but energy runs out first (2 shifts = 30 energy)"},
+      {"id": "event_day",   "label": "Meet day",         "plan": {"event": 1, "travel": 2, "warmup": 1, "meals": 3, "mirror_posing": 1}, "approx_minutes": 340}
+    ]
+  },
+  "sets_per_day_guidance": {
+    "notes": "With 100 energy and ~4.5 energy per set, about 18 to 22 sets fit per day. Fatigue makes the 5th+ set on one muscle group in a day give much less growth (sim-core fatigue_mult). That's the soft cap that keeps 40-set cram days from paying off.",
+    "productive_sets_per_muscle_per_day": "3 to 5",
+    "productive_sets_per_day": "12 to 20",
+    "max_sets_energy_allows": 22
+  }
+}

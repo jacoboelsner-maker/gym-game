@@ -43,6 +43,9 @@ var slots_root: Node3D
 var camera: Camera3D
 var help_label: Label
 var _time := "day"
+## Set false when the level is used inside the real game: no fly camera,
+## no help text, no preview hotkeys.
+@export var preview_mode := true
 
 
 func _ready() -> void:
@@ -52,7 +55,8 @@ func _ready() -> void:
 	Outside.build(self)
 	_build_markers()
 	_build_upgrade_slots()
-	_build_camera_and_ui()
+	if preview_mode:
+		_build_camera_and_ui()
 	var args := OS.get_cmdline_user_args()
 	for a in args:
 		if a.begins_with("--shots="):
@@ -347,6 +351,8 @@ func _view(i: int) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if not preview_mode:
+		return
 	if not (e is InputEventKey and e.pressed and not e.echo):
 		return
 	match e.keycode:

@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "notes": [
+    "Progression curves and balance numbers. Everything is a guess, checked only by tools/pace_sim.py (a Python port of sim-core's maths plus the day clock).",
+    "Time units: 1 in-game day ~ 25 real minutes (design doc says 20 to 30). Real hours = day x 25 / 60.",
+    "Pacing goals from the design doc: body change noticed after 2 to 3 sessions, clearly athletic in 10 to 15 h, elite in 40 to 60 h."
+  ],
+  "sim_tuning_proposal": {
+    "why": "sim-core's 60-day test took bench 47 -> ~145 kg. With the day clock limits added, the pacing sim still gets ~129 kg by day 60 and ~167 kg by day 120: strength runs ahead of the body. Muscle pacing is already close to the targets. The fix moves early strength to fast 'newbie' skill gains and makes late strength depend more on muscle size.",
+    "for_module": "sim-core core/gym_sim.gd (constants at the top, base_1rm(), sleep(), end_set()). This thread did not edit sim-core.",
+    "values": {
+      "growth_rate": 0.0036,
+      "newbie_bonus": 0.5,
+      "newbie_days": 14,
+      "neural_rate": 0.04,
+      "neural_share": 0.2,
+      "muscle_share": 0.8,
+      "muscle_exponent": 2.8,
+      "technique_per_star": 0.025,
+      "technique_rate": 0.04,
+      "ceiling_exponent": 1.5
+    },
+    "current_sim_core": {
+      "growth_rate": 0.004, "newbie_bonus": 0.0, "neural_rate": 0.006, "neural_share": 0.3,
+      "muscle_share": 0.7, "muscle_exponent": 1.3
+    },
+    "changes_in_code": [
+      "GROWTH_RATE 0.004 -> 0.0036",
+      "New: newbie gains. In sleep(), multiply gain by 1 + 0.5 x max(0, 1 - (day - 1) / 14). First two weeks grow up to 50% faster, so the first hours feel great.",
+      "end_set(): neural gain 0.006 -> 0.04 (it still saturates with (1 - neural), so it is fast early and flat later).",
+      "base_1rm(): strength = 0.8 x muscle_factor^2.8 + 0.2 x neural (was 0.7 x ^1.3 + 0.3 x neural)."
+    ]
+  },
+  "target_curves": {
+    "notes": "Design targets for a 'decent' player (hits protein, sleeps 8 h, trains 3 of every 4 days, works 5 shifts a week). The pacing sim is fit to these.",
+    "columns": ["day", "real_hours", "avg_muscle", "body_stage", "bench_1rm", "squat_1rm", "deadlift_1rm"],
+    "rows": [
+      [1,   0.4,  0.05, "fresh_meat",       45,  60,  70],
+      [5,   2.1,  0.11, "noodle",           60,  75,  85],
+      [10,  4.2,  0.18, "gym_goblin",       70,  88,  100],
+      [30,  12.5, 0.35, "certified_lifter", 88,  115, 130],
+      [60,  25,   0.53, "door_frame",       108, 140, 160],
+      [90,  37.5, 0.63, "human_fridge",     125, 165, 185],
+      [120, 50,   0.71, "gym_legend",       140, 180, 205],
+      [200, 83,   0.81, "gym_legend",       165, 210, 240]
+    ]
+  },
+  "reward_cadence": {
+    "notes": "How often something good should happen (design doc reward-beat table), with what in this data feeds it.",
+    "every_set": "form grade + stimulus meter (sim-core set summary)",
+    "most_sessions": "a PR (pr_messages.json). Early on almost every set is a PR; by day 60 about 1 in 3 sessions.",
+    "every_session_or_two": "gym upgrade or purchase (shop items.json; economy below)",
+    "every_1_to_3_hours": "a plate club, total club or bodyweight goal (milestones.json)",
+    "every_5_to_10_hours": "a body stage (body_stages.json). The first four come faster: 1.5 h, 4 h, 7 h, 12 h.",
+    "weekly_in_game": "mirror check / before-after slider (every 7 in-game days ~ 3 real hours)"
+  },
+  "economy": {
+    "notes": "Guesses so a gym upgrade lands every session or two and the full garage gym (~14k in shop items.json) takes ~80 to 100 in-game days. Money is in-game only.",
+    "food_cost_per_day": {"maintain": 15, "bulk": 25, "dirty_bulk": 40, "cut": 25},
+    "jobs": [
+      {"id": "smoothie_bar",  "name": "Smoothie Bar Blender Jockey", "pay_per_shift": 90,  "unlock": "start"},
+      {"id": "warehouse",     "name": "Warehouse Box Mover",         "pay_per_shift": 140, "unlock": "body_stage:gym_goblin", "note": "pays more the stronger you are: +1% per 5 kg of deadlift over 100 (guess)"},
+      {"id": "bouncer",       "name": "Nightclub Bouncer",           "pay_per_shift": 200, "unlock": "body_stage:certified_lifter", "note": "late shift: ends at 02:00, wrecks sleep"},
+      {"id": "personal_trainer","name": "Personal Trainer",          "pay_per_shift": 260, "unlock": "body_stage:protein_shake", "note": "pay scales with technique stars"},
+      {"id": "influencer",    "name": "Fitness Influencer",          "pay_per_shift": 320, "unlock": "body_stage:door_frame", "note": "needs posts; mirror posing counts"}
+    ],
+    "expected_net_per_week": [
+      {"through_day": 10,  "net_money": 320,  "note": "5 x 90 - 7 x 20 food"},
+      {"through_day": 30,  "net_money": 525,  "note": "warehouse"},
+      {"through_day": 60,  "net_money": 825,  "note": "bouncer"},
+      {"through_day": 120, "net_money": 1125, "note": "trainer; co-op crew pools 25% into the gym fund (shop guess)"}
+    ],
+    "milestone_money_share": "Milestone rewards add ~15 to 25% on top of wages early on (guess)."
+  },
+  "difficulty_levers": {
+    "notes": "Knobs for a casual 'friends just goofing' setting vs a 'real sim' setting.",
+    "casual":  {"growth_mult": 1.5, "neural_mult": 1.3, "injury_mult": 0.3, "fatigue_mult": 0.8},
+    "normal":  {"growth_mult": 1.0, "neural_mult": 1.0, "injury_mult": 1.0, "fatigue_mult": 1.0},
+    "hardcore":{"growth_mult": 0.7, "neural_mult": 0.8, "injury_mult": 1.5, "fatigue_mult": 1.2}
+  }
+}

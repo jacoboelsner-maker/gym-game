@@ -22,6 +22,11 @@ var lift_ids: Array = []
 var food_ids: Array = []
 var diet_ids: Array = []
 var next_rep_timer := -1.0
+# Fake co-op crew to show "the day only flips when everyone is done".
+var flow := GSDayFlow.new()
+var crew: Dictionary = {}          # name -> {sim, bedtime}
+var crew_tick := 0.0
+var crew_on := false
 
 
 func _ready() -> void:
@@ -35,8 +40,21 @@ func _ready() -> void:
 	sim.injured.connect(func(m, d): _log("[color=red]Ouch! %s tweaked, out for %d day(s).[/color]" % [m, d]))
 	sim.plateau_detected.connect(func(l, hint): _log("[color=orange]Plateau on %s. %s[/color]" % [GSData.lift(l)["name"], hint]))
 	sim.day_started.connect(_on_day)
+	sim.clock_changed.connect(func(_h, _l): _refresh())
+	sim.done_for_day_changed.connect(func(done):
+		if done:
+			_log("[color=cyan]You're in bed (%s). %.1f h of sleep if the day ends now.[/color]" % [sim.clock_text(), sim.expected_sleep_hours()]))
+	flow.add_player("You", sim)
+	flow.waiting_changed.connect(func(n, total, w):
+		if sim.done_for_day and w.size() > 0:
+			_log("Waiting on %s... (%d/%d done)" % [", ".join(w), n, total]))
+	flow.day_flipped.connect(func(d, _r):
+		stage.show_popup("DAY %d" % d)
+		_reset_crew_bedtimes())
 	if sim.load_from_file():
 		_log("Loaded your save.")
+		if sim.done_for_day:
+			sim.end_day()
 	else:
 		_log("New lifter. Pick a lift, set a weight, press Start set, then use SPACE.")
 	_suggest_weight()
@@ -113,20 +131,28 @@ func _build_ui() -> void:
 	right.add_child(_button("Eat 1", func(): _eat(1)))
 	right.add_child(_button("Eat 5 (speed eat)", func(): _eat(5)))
 
-	right.add_child(_header("REST"))
-	right.add_child(_button("Wait 2 hours", func():
-		sim.pass_time(2.0)
+	right.add_child(_header("DAY"))
+	right.add_child(_button("Nap (1.5 h)", func(): _activity("nap")))
+	right.add_child(_button("Work a shift (4 h)", func(): _activity("job_shift")))
+	right.add_child(_button("Game with the crew (1 h)", func(): _activity("hang_out")))
+	right.add_child(_button("I'm done: go to bed [N]", _go_to_bed))
+	right.add_child(_button("Get back up", func():
+		if not sim.set_done_for_day(false):
+			_log("You passed out. You're not getting up.")
 		_refresh()))
-	right.add_child(_button("Sleep 8h (good bed)", func(): _sleep(8.0, 0.85)))
-	right.add_child(_button("Sleep 5h (gaming all night)", func(): _sleep(5.0, 0.4)))
+	right.add_child(_button("Toggle fake co-op crew (3 bots)", _toggle_crew))
 
 	right.add_child(_header("FILE"))
-	right.add_child(_button("Save", func():
+	var file_row := HBoxContainer.new()
+	right.add_child(file_row)
+	file_row.add_child(_button("Save", func():
 		_log("Saved." if sim.save_to_file() else "Save failed.")))
-	right.add_child(_button("Load", func():
+	file_row.add_child(_button("Load", func():
 		_log("Loaded." if sim.load_from_file() else "No save found.")
+		if sim.done_for_day:
+			sim.end_day()
 		_refresh()))
-	right.add_child(_button("New character", func():
+	file_row.add_child(_button("New", func():
 		sim.reset_new_character()
 		game.phase = GSRepMinigame.Phase.IDLE
 		_log("Fresh start.")
@@ -216,6 +242,7 @@ func _auto_train() -> void:
 
 func _process(delta: float) -> void:
 	game.update(delta)
+	_tick_crew(delta)
 	if next_rep_timer > 0.0:
 		next_rep_timer -= delta
 		if next_rep_timer <= 0.0 and sim.is_set_active():
@@ -234,6 +261,8 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_R and event.pressed:
 			_end_set()
+		elif event.keycode == KEY_N and event.pressed:
+			_go_to_bed()
 
 
 func _on_stage_input(event: InputEvent) -> void:
@@ -256,11 +285,63 @@ func _eat(n: int) -> void:
 	_refresh()
 
 
-func _sleep(h: float, q: float) -> void:
+func _activity(id: String) -> void:
+	var r := sim.do_activity(id)
+	if not r["ok"]:
+		_log("[color=red]%s[/color]" % r["reason"])
+	_refresh()
+
+
+func _go_to_bed() -> void:
 	game.phase = GSRepMinigame.Phase.IDLE
-	sim.sleep(h, q)
+	next_rep_timer = -1.0
+	sim.set_done_for_day(true)  # GSDayFlow flips the day once everyone is in bed
 	_suggest_weight()
 	_refresh()
+
+
+func _toggle_crew() -> void:
+	crew_on = not crew_on
+	if crew_on:
+		for n in ["Dave", "Mike", "Big Tony"]:
+			var bot := GymSim.new()
+			crew[n] = {"sim": bot, "bedtime": 0.0}
+			flow.add_player(n, bot)
+		_reset_crew_bedtimes()
+		_log("Crew joined: Dave, Mike, Big Tony. The day only ends when all of you are in bed.")
+	else:
+		for n in crew.keys():
+			flow.remove_player(n)
+		crew.clear()
+		_log("Crew left.")
+
+
+func _reset_crew_bedtimes() -> void:
+	for n in crew.keys():
+		crew[n]["bedtime"] = randf_range(21.0, 25.5)
+
+
+## Bots live their day only while you are in bed, one hour per half second,
+## so you can see the "waiting on..." part of the co-op rule.
+func _tick_crew(delta: float) -> void:
+	if not crew_on or not sim.done_for_day:
+		return
+	crew_tick += delta
+	if crew_tick < 0.5:
+		return
+	crew_tick = 0.0
+	for n in crew.keys():
+		var bot: GymSim = crew[n]["sim"]
+		if bot.done_for_day:
+			continue
+		if bot.hour < sim.hour:
+			bot.pass_time(sim.hour - bot.hour)  # catch up to your bedtime
+		elif bot.hour >= float(crew[n]["bedtime"]):
+			_log("%s goes to bed at %s." % [n, bot.clock_text()])
+			bot.set_done_for_day(true)
+			return
+		else:
+			bot.do_activity("set" if randf() < 0.5 else "hang_out")
 
 
 func _on_day(d: int, rep: Dictionary) -> void:
@@ -286,14 +367,21 @@ func _refresh_set_label() -> void:
 		elif p["difficulty"] > 0.2:
 			feel = "working"
 		set_label.text = "  Next rep feels: %s   (SPACE to lift, R to rack)" % feel
+	elif sim.done_for_day:
+		var w := flow.waiting_on()
+		set_label.text = "  In bed. " + ("Waiting on " + ", ".join(w) + "..." if w.size() > 0 else "")
 	else:
-		set_label.text = "  No set running."
+		set_label.text = "  No set running.  N = go to bed"
 
 
 func _refresh() -> void:
 	var st := sim.get_stats()
 	var n: Dictionary = st["nutrition"]
-	var t := "[b]Day %d  %02d:%02d[/b]\n" % [st["day"], int(st["hour"]), int(fmod(st["hour"], 1.0) * 60.0)]
+	var t := "[b]Day %d  %s[/b]" % [st["day"], st["clock"]]
+	if sim.done_for_day:
+		t += "  [color=cyan]IN BED[/color]\n"
+	else:
+		t += "  %.1f h left (%d sets)\n" % [sim.hours_until_bedtime(), mini(sim.actions_left("set"), int(sim.hours_until_bedtime() / 0.5))]
 	t += "Energy %d  Mood %d\n" % [st["energy"], st["mood"]]
 	t += "Bodyweight %.1f kg  Fat %.1f%%\n\n" % [st["bodyweight_kg"], st["body_fat_pct"]]
 	t += "[b]Food (%s)[/b]\n" % GSData.DIET_PHASES[n["diet_phase"]]["name"]

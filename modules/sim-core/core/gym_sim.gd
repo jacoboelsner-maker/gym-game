@@ -16,7 +16,13 @@ extends RefCounted
 ##     set_diet_phase(phase_id)  ("maintain" | "bulk" | "dirty_bulk" | "cut")
 ##     get_nutrition() -> Dictionary  (kcal, protein, targets, stomach, bloat, chicken)
 ##     eating_challenge_info(food_id) -> Dictionary  (hook for an eating minigame)
-##   Time and recovery
+##   Day clock and action budget (each activity costs time; the day ends at bed)
+##     can_do(activity_id) -> {ok, reason, hours, hours_left}
+##     do_activity(activity_id) -> {ok, reason}   ("nap", "shop_trip", "job_shift", ...)
+##     hours_left_today(), actions_left(activity_id), clock_text()
+##     set_done_for_day(done)   (player is in bed; co-op waits for everyone)
+##     end_day() -> overnight report   (call when the day flips; growth happens here)
+##   Low-level time
 ##     sleep(hours, quality 0..1) -> Dictionary (overnight report)
 ##     pass_time(hours)   (awake time: digest, recover a little)
 ##   Read-outs
@@ -37,6 +43,8 @@ signal food_eaten(food_id: String, result: Dictionary)
 signal comedy_event(event_id: String, text: String)
 signal day_started(day: int, report: Dictionary)
 signal body_changed(snapshot: Dictionary)
+signal clock_changed(hour: float, hours_left: float)
+signal done_for_day_changed(done: bool)
 
 const SAVE_VERSION := 1
 const DEFAULT_SAVE_PATH := "user://gymsim_save.json"
@@ -56,13 +64,26 @@ const STOMACH_BASE_CAPACITY := 1.0
 const STOMACH_MAX_STRETCH := 1.8
 const DIGEST_PER_HOUR := 0.15
 const BLOAT_DECAY_PER_HOUR := 8.0
-const MINUTES_PER_SET := 3.0
+# Day clock. Hours past midnight count on (25.0 = 1 AM) until the day flips.
+const WAKE_HOUR := 7.0
+const BEDTIME_HOUR := 23.0       # after this you are "up late": sleep gets shorter
+const PASS_OUT_HOUR := 26.0      # 2 AM: you pass out wherever you are
+## Hours each activity costs. Other modules may add their own ids by passing
+## hours to do_activity(). TUNING guesses: a full day fits about 16 sets + meals.
+const ACTIVITY_HOURS := {
+	"set": 0.5, "meal": 0.5, "nap": 1.5, "shop_trip": 1.0, "job_shift": 4.0,
+	"cardio": 0.75, "posing": 0.25, "cook": 1.0, "hang_out": 1.0,
+}
 # ----------------------------------------------------------------------------
 
 var rng := RandomNumberGenerator.new()
 
 var day := 1
-var hour := 8.0
+var hour := WAKE_HOUR
+var done_for_day := false        # in bed, waiting for the day to flip
+var bedtime_hour := -1.0         # when this player got into bed (sets sleep hours)
+var passed_out := false
+var bed_quality := 0.75          # 0..1, the shop can sell better beds
 var muscles: Dictionary = {}     # group -> {mass, fatigue, stimulus, pump, last_trained_day, peak_mass, injury_days}
 var lifts: Dictionary = {}       # lift_id -> {neural, technique, best_e1rm, best_weight, rep_prs, history, staleness, sessions_since_pr, today_best_e1rm, last_bracket}
 var body_fat_pct := 22.0
@@ -94,7 +115,11 @@ func _init() -> void:
 
 func reset_new_character() -> void:
 	day = 1
-	hour = 8.0
+	hour = WAKE_HOUR
+	done_for_day = false
+	bedtime_hour = -1.0
+	passed_out = false
+	bed_quality = 0.75
 	muscles.clear()
 	for m in GSData.MUSCLES:
 		muscles[m] = {
@@ -229,6 +254,9 @@ func start_set(lift_id: String, weight_kg: float) -> Dictionary:
 	for g in d["muscles"].keys():
 		if int(muscles[g]["injury_days"]) > 0 and float(d["muscles"][g]) >= 0.5:
 			return {"ok": false, "reason": "Your %s is injured for %d more day(s)." % [g, muscles[g]["injury_days"]]}
+	var tc := can_do("set")
+	if not tc["ok"]:
+		return {"ok": false, "reason": tc["reason"]}
 	if energy < 5.0:
 		return {"ok": false, "reason": "Too tired to lift. Sleep first."}
 	if stomach > stomach_capacity * 1.1:
@@ -396,7 +424,7 @@ func end_set() -> Dictionary:
 	for pr in prs:
 		personal_record.emit(lift_id, pr["kind"], pr["value"])
 
-	pass_time(MINUTES_PER_SET / 60.0)
+	pass_time(ACTIVITY_HOURS["set"])
 	var summary := {
 		"lift_id": lift_id, "weight": weight, "reps": reps, "avg_form": avg_form,
 		"failed": _set["failed"], "e1rm": e1rm, "stimulus": _set["stimulus"],
@@ -473,7 +501,10 @@ func eating_challenge_info(food_id: String) -> Dictionary:
 func eat(food_id: String, servings: int = 1, speed_skill: float = 0.5) -> Dictionary:
 	var f := GSData.food(food_id)
 	if f.is_empty():
-		return {"ok": false, "reason": "Unknown food."}
+		return {"ok": false, "reason": "Unknown food.", "eaten": 0}
+	var tc := can_do("meal")
+	if not tc["ok"]:
+		return {"ok": false, "reason": tc["reason"], "eaten": 0}
 	var eaten := 0
 	var events: Array = []
 	var hard_limit := stomach_capacity * (1.2 + 0.15 * speed_skill)
@@ -482,7 +513,7 @@ func eat(food_id: String, servings: int = 1, speed_skill: float = 0.5) -> Dictio
 		if stomach + float(f["volume"]) > hard_limit:
 			events.append(_comedy("stomach_refuses", "Your body physically refuses. You stare at the chicken. The chicken stares back."))
 			break
-		pass_time(0.1)  # each serving takes ~6 minutes of chewing
+		stomach = maxf(0.0, stomach - DIGEST_PER_HOUR * 0.1)  # digest a bit between servings
 		stomach += float(f["volume"])
 		kcal_today += float(f["kcal"])
 		protein_today += float(f["protein"])
@@ -509,6 +540,8 @@ func eat(food_id: String, servings: int = 1, speed_skill: float = 0.5) -> Dictio
 		"stomach": stomach, "bloat": bloat, "kcal_today": kcal_today, "protein_today": protein_today,
 		"reason": "" if eaten > 0 else "Too full.",
 	}
+	if eaten > 0:
+		pass_time(ACTIVITY_HOURS["meal"])  # one meal, however many servings
 	food_eaten.emit(food_id, result)
 	body_changed.emit(get_body_snapshot())
 	return result
@@ -559,9 +592,124 @@ func pass_time(hours: float) -> void:
 	for m in muscles.values():
 		m["fatigue"] = maxf(0.0, float(m["fatigue"]) - FATIGUE_AWAKE_RECOVERY * hours)
 		m["pump"] = maxf(0.0, float(m["pump"]) - 0.25 * hours)
-	if hour >= 24.0:
-		# Stayed up all night: force a terrible nap.
-		hour -= 24.0
+	clock_changed.emit(hour, hours_left_today())
+	if hour >= PASS_OUT_HOUR and not done_for_day:
+		passed_out = true
+		_comedy("passed_out", "2 AM. You pass out face-first into a bag of chicken. Bed is wherever you are now.")
+		set_done_for_day(true)
+
+
+# ============================================================================
+# Day clock and action budget
+# ============================================================================
+
+## Hours left before you pass out (0 once you are in bed).
+func hours_left_today() -> float:
+	if done_for_day:
+		return 0.0
+	return maxf(0.0, PASS_OUT_HOUR - hour)
+
+
+## Hours left before bedtime. Going past it is allowed but shortens sleep.
+func hours_until_bedtime() -> float:
+	return maxf(0.0, BEDTIME_HOUR - hour) if not done_for_day else 0.0
+
+
+func activity_hours(activity_id: String) -> float:
+	return float(ACTIVITY_HOURS.get(activity_id, 1.0))
+
+
+## How many more of this activity fit today (before passing out).
+func actions_left(activity_id: String) -> int:
+	return int(floor(hours_left_today() / activity_hours(activity_id) + 0.001))
+
+
+func can_do(activity_id: String, hours: float = -1.0) -> Dictionary:
+	var h := activity_hours(activity_id) if hours < 0.0 else hours
+	var left := hours_left_today()
+	if done_for_day:
+		return {"ok": false, "reason": "You're in bed. Waiting for the day to end.", "hours": h, "hours_left": 0.0}
+	if left <= 0.0:
+		return {"ok": false, "reason": "No time left today.", "hours": h, "hours_left": 0.0}
+	return {"ok": true, "reason": "", "hours": h, "hours_left": left}
+
+
+## Spend time on an activity owned by another module (shop trip, job, posing,
+## hanging out). Passing hours overrides the default cost.
+func do_activity(activity_id: String, hours: float = -1.0) -> Dictionary:
+	var c := can_do(activity_id, hours)
+	if not c["ok"]:
+		return c
+	match activity_id:
+		"nap":
+			energy = minf(100.0, energy + 25.0)
+			for m in muscles.values():
+				m["fatigue"] = maxf(0.0, float(m["fatigue"]) - 5.0)
+			if hour > 18.0:
+				_comedy("late_nap", "A 6 PM nap. You wake up not knowing what year it is.")
+		"cardio":
+			endurance = minf(1.0, endurance + 0.01 * (1.0 - endurance))
+			training_kcal_today += 350.0
+		"job_shift":
+			energy = maxf(0.0, energy - 10.0)
+	pass_time(float(c["hours"]))
+	return {"ok": true, "reason": "", "hour": hour, "hours_left": hours_left_today()}
+
+
+## Mark yourself done for the day (in bed) or get back up. In co-op the day
+## only flips when every player is done (see GSDayFlow / coop-net).
+func set_done_for_day(done: bool) -> bool:
+	if done == done_for_day:
+		return true
+	if not done and (passed_out or hour >= PASS_OUT_HOUR):
+		return false  # can't un-pass-out
+	if is_set_active():
+		end_set()
+	done_for_day = done
+	bedtime_hour = hour if done else -1.0
+	done_for_day_changed.emit(done)
+	clock_changed.emit(hour, hours_left_today())
+	return true
+
+
+## Hours of sleep you will get if the day flipped right now.
+func expected_sleep_hours() -> float:
+	var bed := bedtime_hour if done_for_day else hour
+	return clampf(WAKE_HOUR + 24.0 - bed, 0.0, 14.0)
+
+
+## The day flips: sleep from your bedtime until WAKE_HOUR, then grow.
+## Solo: call right after set_done_for_day(true). Co-op: call on day flip.
+func end_day() -> Dictionary:
+	if not done_for_day:
+		# Forced flip (e.g. host skipped an AFK player). Don't emit: the flags
+		# for the new day are already reset on the network side.
+		if is_set_active():
+			end_set()
+		done_for_day = true
+		bedtime_hour = hour
+	var hours := expected_sleep_hours()
+	var quality := bed_quality
+	if passed_out:
+		quality *= 0.4
+	var report := sleep(hours, quality)
+	report["passed_out"] = passed_out
+	report["slept_hours"] = hours
+	return report
+
+
+func clock_text() -> String:
+	var h := fmod(hour, 24.0)
+	var hh := int(h)
+	var mm := int(round((h - hh) * 60.0))
+	if mm == 60:
+		hh += 1
+		mm = 0
+	var ampm := "AM" if hh % 24 < 12 else "PM"
+	var h12 := hh % 12
+	if h12 == 0:
+		h12 = 12
+	return "%d:%02d %s" % [h12, mm, ampm]
 
 
 ## Sleep, then wake up on the next day. Growth, fat change and recovery are
@@ -663,10 +811,12 @@ func sleep(hours: float = 8.0, quality: float = 0.8) -> Dictionary:
 	stomach = maxf(0.0, stomach - DIGEST_PER_HOUR * hours)
 	bloat = 0.0
 	day += 1
-	hour = fmod(hour + hours, 24.0)
-	if hour < 5.0:
-		hour = 7.0
+	hour = WAKE_HOUR
+	done_for_day = false
+	bedtime_hour = -1.0
+	passed_out = false
 	_reset_daily_nutrition()
+	clock_changed.emit(hour, hours_left_today())
 	report["bodyweight_kg"] = bodyweight_kg()
 	report["bodyweight_change_kg"] = bodyweight_kg() - bw
 	report["grew"] = grew
@@ -719,7 +869,8 @@ func get_stats() -> Dictionary:
 			"technique": L["technique"], "staleness": L["staleness"],
 		}
 	return {
-		"day": day, "hour": hour, "energy": energy, "mood": mood, "endurance": endurance,
+		"day": day, "hour": hour, "clock": clock_text(), "hours_left": hours_left_today(),
+		"done_for_day": done_for_day, "energy": energy, "mood": mood, "endurance": endurance,
 		"bodyweight_kg": bodyweight_kg(), "body_fat_pct": body_fat_pct,
 		"muscles": muscles.duplicate(true), "lifts": lift_log, "nutrition": get_nutrition(),
 	}
@@ -739,6 +890,8 @@ func to_dict() -> Dictionary:
 		"stomach": stomach, "stomach_capacity": stomach_capacity, "bloat": bloat,
 		"chicken_today": chicken_today, "chicken_total": chicken_total, "bulk_days": bulk_days,
 		"flags_today": _flags_today.duplicate(),
+		"done_for_day": done_for_day, "bedtime_hour": bedtime_hour,
+		"passed_out": passed_out, "bed_quality": bed_quality,
 	}
 
 
@@ -781,6 +934,10 @@ func from_dict(d: Dictionary) -> bool:
 	chicken_total = float(d["chicken_total"])
 	bulk_days = int(d["bulk_days"])
 	_flags_today = d.get("flags_today", {}).duplicate()
+	done_for_day = bool(d.get("done_for_day", false))
+	bedtime_hour = float(d.get("bedtime_hour", -1.0))
+	passed_out = bool(d.get("passed_out", false))
+	bed_quality = float(d.get("bed_quality", 0.75))
 	body_changed.emit(get_body_snapshot())
 	return true
 

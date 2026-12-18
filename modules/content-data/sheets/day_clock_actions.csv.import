@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://c7k70jyd2cs71"
+
+[deps]
+
+files=["res://modules/content-data/sheets/day_clock_actions.name.translation", "res://modules/content-data/sheets/day_clock_actions.minutes.translation", "res://modules/content-data/sheets/day_clock_actions.energy.translation", "res://modules/content-data/sheets/day_clock_actions.note.translation"]
+
+source_file="res://modules/content-data/sheets/day_clock_actions.csv"
+dest_files=["res://modules/content-data/sheets/day_clock_actions.name.translation", "res://modules/content-data/sheets/day_clock_actions.minutes.translation", "res://modules/content-data/sheets/day_clock_actions.energy.translation", "res://modules/content-data/sheets/day_clock_actions.note.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

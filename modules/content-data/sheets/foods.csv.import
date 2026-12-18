@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dfly65l7tn8ep"
+
+[deps]
+
+files=["res://modules/content-data/sheets/foods.name.translation", "res://modules/content-data/sheets/foods.kcal.translation", "res://modules/content-data/sheets/foods.protein.translation", "res://modules/content-data/sheets/foods.volume.translation", "res://modules/content-data/sheets/foods.price.translation", "res://modules/content-data/sheets/foods.mood.translation", "res://modules/content-data/sheets/foods.minutes.translation", "res://modules/content-data/sheets/foods.source.translation", "res://modules/content-data/sheets/foods.tags.translation"]
+
+source_file="res://modules/content-data/sheets/foods.csv"
+dest_files=["res://modules/content-data/sheets/foods.name.translation", "res://modules/content-data/sheets/foods.kcal.translation", "res://modules/content-data/sheets/foods.protein.translation", "res://modules/content-data/sheets/foods.volume.translation", "res://modules/content-data/sheets/foods.price.translation", "res://modules/content-data/sheets/foods.mood.translation", "res://modules/content-data/sheets/foods.minutes.translation", "res://modules/content-data/sheets/foods.source.translation", "res://modules/content-data/sheets/foods.tags.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

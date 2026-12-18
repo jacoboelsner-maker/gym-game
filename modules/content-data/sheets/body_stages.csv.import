@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cjyujlpu3bnj7"
+
+[deps]
+
+files=["res://modules/content-data/sheets/body_stages.name.translation", "res://modules/content-data/sheets/body_stages.min.translation", "res://modules/content-data/sheets/body_stages.target.translation", "res://modules/content-data/sheets/body_stages.target.translation", "res://modules/content-data/sheets/body_stages.blurb.translation"]
+
+source_file="res://modules/content-data/sheets/body_stages.csv"
+dest_files=["res://modules/content-data/sheets/body_stages.name.translation", "res://modules/content-data/sheets/body_stages.min.translation", "res://modules/content-data/sheets/body_stages.target.translation", "res://modules/content-data/sheets/body_stages.target.translation", "res://modules/content-data/sheets/body_stages.blurb.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

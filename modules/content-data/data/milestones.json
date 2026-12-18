@@ -1,0 +1,494 @@
+{
+  "version": 1,
+  "notes": [
+    "Plate math: 20 kg bar + 20 kg plates each side. 1 plate = 60 kg, 2 = 100, 3 = 140, 4 = 180, 5 = 220, 6 = 260.",
+    "A plate club counts any successful rep (1RM or a set) at or above the weight, using the sim's best_weight for that lift.",
+    "target_day / target_hours: when a 'decent' simulated player (tools/pace_sim.py, proposed tuning) first lifts the weight. 1 in-game day ~ 25 real minutes. Pull-up goals are hand-set guesses (the sim skips bodyweight lifts).",
+    "rewards: money goes to the player's wallet, decor:/title:/gear: ids are placeholders for the shop and HUD modules.",
+    "All weights, targets and rewards are guesses."
+  ],
+  "plate_clubs": [
+    {
+      "id": "bench_1p",
+      "lift": "bench",
+      "kg": 60,
+      "plates": 1,
+      "name": "One Plate Club (Bench)",
+      "target_day": 9,
+      "target_hours": 3.8,
+      "rewards": {
+        "money": 50,
+        "title": "title:plate_curious"
+      }
+    },
+    {
+      "id": "bench_2p",
+      "lift": "bench",
+      "kg": 100,
+      "plates": 2,
+      "name": "Two Plate Club (Bench)",
+      "target_day": 65,
+      "target_hours": 27.1,
+      "rewards": {
+        "money": 300,
+        "title": "title:two_plate_terror",
+        "decor": "decor:bench_plaque_2"
+      }
+    },
+    {
+      "id": "bench_3p",
+      "lift": "bench",
+      "kg": 140,
+      "plates": 3,
+      "name": "Three Plate Club (Bench)",
+      "target_day": 137,
+      "target_hours": 57.1,
+      "rewards": {
+        "money": 800,
+        "title": "title:bench_baron",
+        "decor": "decor:bench_plaque_3"
+      }
+    },
+    {
+      "id": "bench_4p",
+      "lift": "bench",
+      "kg": 180,
+      "plates": 4,
+      "name": "Four Plate Club (Bench)",
+      "target_day": 313,
+      "target_hours": 130.4,
+      "rewards": {
+        "money": 2000,
+        "title": "title:bench_deity",
+        "decor": "decor:golden_bench"
+      },
+      "note": "endgame brag, most players never get here"
+    },
+    {
+      "id": "squat_1p",
+      "lift": "squat",
+      "kg": 60,
+      "plates": 1,
+      "name": "One Plate Club (Squat)",
+      "target_day": 7,
+      "target_hours": 2.9,
+      "rewards": {
+        "money": 25,
+        "title": "title:knees_engaged"
+      }
+    },
+    {
+      "id": "squat_2p",
+      "lift": "squat",
+      "kg": 100,
+      "plates": 2,
+      "name": "Two Plate Club (Squat)",
+      "target_day": 27,
+      "target_hours": 11.2,
+      "rewards": {
+        "money": 200,
+        "title": "title:quad_squad"
+      }
+    },
+    {
+      "id": "squat_3p",
+      "lift": "squat",
+      "kg": 140,
+      "plates": 3,
+      "name": "Three Plate Club (Squat)",
+      "target_day": 91,
+      "target_hours": 37.9,
+      "rewards": {
+        "money": 500,
+        "title": "title:squat_goblin",
+        "decor": "decor:squat_plaque_3"
+      }
+    },
+    {
+      "id": "squat_4p",
+      "lift": "squat",
+      "kg": 180,
+      "plates": 4,
+      "name": "Four Plate Club (Squat)",
+      "target_day": 139,
+      "target_hours": 57.9,
+      "rewards": {
+        "money": 1200,
+        "title": "title:leg_day_legend",
+        "decor": "decor:squat_plaque_4"
+      }
+    },
+    {
+      "id": "squat_5p",
+      "lift": "squat",
+      "kg": 220,
+      "plates": 5,
+      "name": "Five Plate Club (Squat)",
+      "target_day": 251,
+      "target_hours": 104.6,
+      "rewards": {
+        "money": 2500,
+        "title": "title:tectonic_thighs"
+      }
+    },
+    {
+      "id": "dead_1p",
+      "lift": "deadlift",
+      "kg": 60,
+      "plates": 1,
+      "name": "One Plate Club (Deadlift)",
+      "target_day": 2,
+      "target_hours": 0.8,
+      "rewards": {
+        "money": 25,
+        "title": "title:floor_picker"
+      }
+    },
+    {
+      "id": "dead_2p",
+      "lift": "deadlift",
+      "kg": 100,
+      "plates": 2,
+      "name": "Two Plate Club (Deadlift)",
+      "target_day": 18,
+      "target_hours": 7.5,
+      "rewards": {
+        "money": 150,
+        "title": "title:back_attack"
+      }
+    },
+    {
+      "id": "dead_3p",
+      "lift": "deadlift",
+      "kg": 140,
+      "plates": 3,
+      "name": "Three Plate Club (Deadlift)",
+      "target_day": 62,
+      "target_hours": 25.8,
+      "rewards": {
+        "money": 400,
+        "title": "title:hinge_king"
+      }
+    },
+    {
+      "id": "dead_4p",
+      "lift": "deadlift",
+      "kg": 180,
+      "plates": 4,
+      "name": "Four Plate Club (Deadlift)",
+      "target_day": 110,
+      "target_hours": 45.8,
+      "rewards": {
+        "money": 1000,
+        "title": "title:earth_mover",
+        "decor": "decor:dead_plaque_4"
+      }
+    },
+    {
+      "id": "dead_5p",
+      "lift": "deadlift",
+      "kg": 220,
+      "plates": 5,
+      "name": "Five Plate Club (Deadlift)",
+      "target_day": 182,
+      "target_hours": 75.8,
+      "rewards": {
+        "money": 2000,
+        "title": "title:planet_lifter"
+      }
+    },
+    {
+      "id": "dead_6p",
+      "lift": "deadlift",
+      "kg": 260,
+      "plates": 6,
+      "name": "Six Plate Club (Deadlift)",
+      "target_day": 294,
+      "target_hours": 122.5,
+      "rewards": {
+        "money": 4000,
+        "title": "title:gravity_is_optional"
+      },
+      "note": "endgame"
+    }
+  ],
+  "total_clubs": [
+    {
+      "id": "total_300",
+      "kg": 300,
+      "name": "300 Total",
+      "target_day": 35,
+      "rewards": {
+        "money": 150,
+        "title": "title:total_rookie"
+      },
+      "note": "squat + bench + deadlift best weights"
+    },
+    {
+      "id": "total_400",
+      "kg": 400,
+      "name": "400 Total",
+      "target_day": 75,
+      "rewards": {
+        "money": 400,
+        "title": "title:total_package"
+      }
+    },
+    {
+      "id": "total_500",
+      "kg": 500,
+      "name": "Half-Tonne Club",
+      "target_day": 126,
+      "rewards": {
+        "money": 1000,
+        "title": "title:half_tonne",
+        "decor": "decor:scale_trophy"
+      }
+    },
+    {
+      "id": "total_600",
+      "kg": 600,
+      "name": "600 Total",
+      "target_day": 209,
+      "rewards": {
+        "money": 2500,
+        "title": "title:forklift_certified"
+      }
+    }
+  ],
+  "bodyweight_goals": [
+    {
+      "id": "bench_bw",
+      "name": "Bench Your Bodyweight",
+      "lift": "bench",
+      "x_bodyweight": 1.0,
+      "target_day": 33,
+      "rewards": {
+        "money": 250
+      }
+    },
+    {
+      "id": "squat_1_5bw",
+      "name": "Squat 1.5x Bodyweight",
+      "lift": "squat",
+      "x_bodyweight": 1.5,
+      "target_day": 51,
+      "rewards": {
+        "money": 300
+      }
+    },
+    {
+      "id": "dead_2bw",
+      "name": "Deadlift Double Bodyweight",
+      "lift": "deadlift",
+      "x_bodyweight": 2.0,
+      "target_day": 94,
+      "rewards": {
+        "money": 400
+      }
+    },
+    {
+      "id": "first_pullup",
+      "name": "Your First Real Pull-up",
+      "lift": "pull_up",
+      "reps": 1,
+      "target_day": 12,
+      "rewards": {
+        "money": 100,
+        "title": "title:chin_achiever"
+      }
+    },
+    {
+      "id": "ten_pullups",
+      "name": "Ten Pull-ups",
+      "lift": "pull_up",
+      "reps": 10,
+      "target_day": 70,
+      "rewards": {
+        "money": 400
+      }
+    }
+  ],
+  "early_hooks": [
+    {
+      "id": "first_set",
+      "name": "Your First Set",
+      "when": "complete 1 set",
+      "rewards": {
+        "money": 10
+      },
+      "target_minutes": 2
+    },
+    {
+      "id": "first_pr",
+      "name": "First PR!",
+      "when": "any personal record",
+      "rewards": {
+        "money": 20
+      },
+      "target_minutes": 5
+    },
+    {
+      "id": "first_pump",
+      "name": "Pump Discovered",
+      "when": "any muscle pump >= 0.5",
+      "rewards": {
+        "title": "title:pumped"
+      },
+      "target_minutes": 10
+    },
+    {
+      "id": "first_sleep_gain",
+      "name": "Overnight Gains",
+      "when": "first overnight growth report",
+      "rewards": {
+        "money": 25
+      },
+      "target_minutes": 25
+    },
+    {
+      "id": "first_chicken",
+      "name": "The First of Many",
+      "when": "eat 1 boiled chicken",
+      "rewards": {
+        "money": 5
+      },
+      "target_minutes": 10
+    },
+    {
+      "id": "first_mirror",
+      "name": "Mirror Check",
+      "when": "first mirror posing session",
+      "rewards": {
+        "pose": "pose:front_relaxed"
+      },
+      "target_minutes": 30
+    },
+    {
+      "id": "first_week",
+      "name": "One Week In",
+      "when": "reach day 8",
+      "rewards": {
+        "money": 100,
+        "unlock": "feature:before_after_slider"
+      },
+      "target_minutes": 180
+    },
+    {
+      "id": "ten_prs",
+      "name": "PR Machine",
+      "when": "10 personal records",
+      "rewards": {
+        "money": 100
+      },
+      "target_minutes": 90
+    },
+    {
+      "id": "fifty_prs",
+      "name": "Records Are Made to Be Broken",
+      "when": "50 personal records",
+      "rewards": {
+        "money": 500,
+        "decor": "decor:pr_board"
+      }
+    }
+  ],
+  "chicken_milestones": [
+    {
+      "id": "chicken_10",
+      "count": 10,
+      "name": "Chicken Curious",
+      "rewards": {
+        "money": 20
+      }
+    },
+    {
+      "id": "chicken_100",
+      "count": 100,
+      "name": "Century of Chicken",
+      "rewards": {
+        "money": 150,
+        "title": "title:cluck_cluck"
+      },
+      "note": "sim-core already fires comedy_event chicken_100"
+    },
+    {
+      "id": "chicken_500",
+      "count": 500,
+      "name": "A Whole Farm",
+      "rewards": {
+        "money": 400,
+        "decor": "decor:chicken_statue"
+      }
+    },
+    {
+      "id": "chicken_1000",
+      "count": 1000,
+      "name": "Wanted by Poultry Police",
+      "rewards": {
+        "money": 1000,
+        "title": "title:part_chicken",
+        "clothes": "chicken_suit"
+      }
+    },
+    {
+      "id": "chicken_5000",
+      "count": 5000,
+      "name": "Chicken Singularity",
+      "rewards": {
+        "title": "title:the_colonel_fears_you"
+      }
+    }
+  ],
+  "crew_goals": [
+    {
+      "id": "crew_bench_300",
+      "name": "Crew Bench 300",
+      "stat": "sum_best_weight:bench",
+      "kg": 300,
+      "rewards": {
+        "gym_fund": 300,
+        "decor": "decor:crew_photo"
+      },
+      "note": "combined best bench of all crew members (2-4 players)"
+    },
+    {
+      "id": "crew_bench_500",
+      "name": "Crew Bench 500",
+      "stat": "sum_best_weight:bench",
+      "kg": 500,
+      "rewards": {
+        "gym_fund": 1000
+      }
+    },
+    {
+      "id": "crew_total_1500",
+      "name": "Crew Tonne and a Half",
+      "stat": "sum_total",
+      "kg": 1500,
+      "rewards": {
+        "gym_fund": 1500,
+        "decor": "decor:crew_banner"
+      }
+    },
+    {
+      "id": "crew_chicken_1000",
+      "name": "Crew Ate 1000 Chickens",
+      "stat": "sum_chicken_total",
+      "count": 1000,
+      "rewards": {
+        "gym_fund": 500,
+        "decor": "decor:inflatable_chicken"
+      }
+    },
+    {
+      "id": "crew_all_stage_4",
+      "name": "Whole Crew Certified",
+      "stat": "min_body_stage",
+      "stage": "certified_lifter",
+      "rewards": {
+        "gym_fund": 1000
+      }
+    }
+  ]
+}

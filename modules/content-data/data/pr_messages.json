@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "notes": [
+    "Templates for the PR popup, crew feed and stage-up banners. Pick one at random from the matching list.",
+    "Placeholders: {player} {lift} {gym_name} {weight} {delta} {reps} {club} {stage} {title}. Weights already formatted in kg.",
+    "kind matches sim-core personal_record(lift, kind, value): weight, e1rm, reps_at_weight.",
+    "size tiers by delta over the old best: tiny < 2.5 kg, normal 2.5 to 10, huge > 10 (guess).",
+    "Choose 'first_ever' when the lift had no previous record."
+  ],
+  "pr": {
+    "first_ever": [
+      "First {lift} on the books: {weight}! The journey begins.",
+      "{weight} {lift}. It's a record because it's the only one. Still counts.",
+      "New lift unlocked, new record set. {weight}. Easy money."
+    ],
+    "weight": {
+      "tiny": [
+        "PR! {weight} on {lift}. Up {delta}. A PR is a PR.",
+        "{delta} heavier. Microplates were invented for this moment.",
+        "New best: {weight}. Small step for gym, big step for you.",
+        "PR by {delta}. Your ego grew more than that."
+      ],
+      "normal": [
+        "PR! {weight} on {lift}!",
+        "{weight}! The bar bent a little. Out of respect.",
+        "New {lift} record: {weight}. Somebody get the air horn.",
+        "{gym_name}: {weight}. The plates are scared now.",
+        "PR! Up {delta}. The milk crates held. Miracles happen."
+      ],
+      "huge": [
+        "MASSIVE PR! {weight} on {lift}, up {delta}! Who ARE you?!",
+        "{delta} jump?! {weight}?! Check this person's 'vitamins'.",
+        "{weight}! The garage door rattled. Neighbours called the police. Worth it.",
+        "PR SO BIG the game had to double-check: {weight}. Confirmed."
+      ]
+    },
+    "e1rm": [
+      "Estimated max up to {weight} on {lift}. Paper gains are still gains.",
+      "Your {lift} is calculated to be {weight}. Science says you're stronger.",
+      "New estimated {lift} max: {weight}. The math is flexing."
+    ],
+    "reps_at_weight": [
+      "Rep PR! {reps} reps at {weight} on {lift}.",
+      "{reps} reps at {weight}. Last time you'd have cried by now.",
+      "One more rep than ever before. {reps} at {weight}. Endurance era.",
+      "{reps} reps! Your spotter fell asleep, but still."
+    ]
+  },
+  "crew_feed": [
+    "{player} just hit {weight} on {lift}! Go yell at them.",
+    "{player} PR'd {lift}. Someone has to say something nice. It's you.",
+    "{player} hit {weight} and is now unbearable.",
+    "PR alert: {player}, {lift}, {weight}. Air horns ready."
+  ],
+  "plate_club": [
+    "WELCOME TO THE {club}! {title} unlocked.",
+    "{club}! Get this person a plaque. Actually, we did: check the wall.",
+    "{club} achieved. Your bar now officially looks heavy on Instagram."
+  ],
+  "stage_up": [
+    "You are now: {stage}!",
+    "Body stage up: {stage}. The mirror has been informed.",
+    "{stage}! New poses unlocked. Go stare at yourself.",
+    "Evolution complete: {stage}. T-shirts everywhere are nervous."
+  ],
+  "near_miss": [
+    "So close. {weight} next time. Probably.",
+    "Missed it by a rep. The bar wins this round.",
+    "Not a PR. But it was a very dramatic attempt."
+  ],
+  "plateau": [
+    "Your {lift} has been stuck for a while. Try a different rep range or a light deload day.",
+    "{lift} is getting stale. Mix it up: heavier and fewer, or lighter and more.",
+    "Plateau! Sleep more, eat more chicken, or switch it up."
+  ]
+}

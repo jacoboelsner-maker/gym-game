@@ -1,0 +1,14 @@
+id,name,gym_name,category,equipment,base_1rm,elite_1rm,bar,minutes_per_set,energy_per_set,rhythm,start,chest,back,shoulders,arms,core,glutes,quads,hamstrings,calves
+bench,Bench Press,The Monday Special,compound,milk_crate_bench,45.0,200.0,20.0,10,4.0,grind,True,1.0,,0.5,0.5,,,,,
+squat,Back Squat,Ass to Grass,compound,rusty_barbell,60.0,260.0,20.0,12,6.0,grind,True,,0.2,,,0.4,0.8,1.0,0.3,
+deadlift,Deadlift,Pick Up the Heavy Thing,compound,rusty_barbell,70.0,300.0,20.0,12,7.0,grind,True,,1.0,,,0.5,0.8,0.3,0.8,
+ohp,Overhead Press,Push the Ceiling,compound,rusty_barbell,30.0,120.0,20.0,10,4.0,grind,True,,,1.0,0.5,0.3,,,,
+row,Barbell Row,Bent-Over Regret,compound,rusty_barbell,40.0,170.0,20.0,10,4.5,fast,True,,1.0,0.3,0.5,,,,,
+curl,Dumbbell Curl,Gun Show Rehearsal,isolation,dumbbell_set,10.0,45.0,0.0,7,2.0,fast,False,,,,1.0,,,,,
+lateral_raise,Lateral Raise,Shoulder Boulder Flaps,isolation,dumbbell_set,6.0,30.0,0.0,7,1.5,fast,False,,,1.0,,,,,,
+dumbbell_fly,Dumbbell Fly,The Big Pec Hug,isolation,dumbbell_set,10.0,50.0,0.0,7,2.0,slow,False,1.0,,0.3,,,,,,
+pull_up,Pull-up,Chin Over Bar Simulator,compound,pullup_bar,0.95,1.8,0.0,8,4.0,grind,False,,1.0,,0.6,0.2,,,,
+dip,Dip,Tricep Elevator,compound,pullup_bar,1.0,1.9,0.0,8,3.5,fast,False,0.7,,0.5,1.0,,,,,
+lat_pulldown,Lat Pulldown,Wing Spreader 3000,compound,lat_pulldown,40.0,150.0,0.0,8,3.0,slow,False,,1.0,,0.5,,,,,
+leg_press,Leg Press,The Sled of Shame,compound,leg_press,100.0,450.0,0.0,9,4.5,grind,False,,,,,,0.5,1.0,0.2,
+calf_raise,Calf Raise,Tippy-Toe Tuesday,isolation,rusty_barbell,40.0,200.0,20.0,6,1.5,fast,True,,,,,,,,,1.0

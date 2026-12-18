@@ -1,0 +1,25 @@
+section,id,name,lift,kg_or_x_bw_or_reps,target_day,target_hours,money,title
+plate_clubs,bench_1p,One Plate Club (Bench),bench,60,9,3.8,50,title:plate_curious
+plate_clubs,bench_2p,Two Plate Club (Bench),bench,100,65,27.1,300,title:two_plate_terror
+plate_clubs,bench_3p,Three Plate Club (Bench),bench,140,137,57.1,800,title:bench_baron
+plate_clubs,bench_4p,Four Plate Club (Bench),bench,180,313,130.4,2000,title:bench_deity
+plate_clubs,squat_1p,One Plate Club (Squat),squat,60,7,2.9,25,title:knees_engaged
+plate_clubs,squat_2p,Two Plate Club (Squat),squat,100,27,11.2,200,title:quad_squad
+plate_clubs,squat_3p,Three Plate Club (Squat),squat,140,91,37.9,500,title:squat_goblin
+plate_clubs,squat_4p,Four Plate Club (Squat),squat,180,139,57.9,1200,title:leg_day_legend
+plate_clubs,squat_5p,Five Plate Club (Squat),squat,220,251,104.6,2500,title:tectonic_thighs
+plate_clubs,dead_1p,One Plate Club (Deadlift),deadlift,60,2,0.8,25,title:floor_picker
+plate_clubs,dead_2p,Two Plate Club (Deadlift),deadlift,100,18,7.5,150,title:back_attack
+plate_clubs,dead_3p,Three Plate Club (Deadlift),deadlift,140,62,25.8,400,title:hinge_king
+plate_clubs,dead_4p,Four Plate Club (Deadlift),deadlift,180,110,45.8,1000,title:earth_mover
+plate_clubs,dead_5p,Five Plate Club (Deadlift),deadlift,220,182,75.8,2000,title:planet_lifter
+plate_clubs,dead_6p,Six Plate Club (Deadlift),deadlift,260,294,122.5,4000,title:gravity_is_optional
+total_clubs,total_300,300 Total,,300,35,,150,title:total_rookie
+total_clubs,total_400,400 Total,,400,75,,400,title:total_package
+total_clubs,total_500,Half-Tonne Club,,500,126,,1000,title:half_tonne
+total_clubs,total_600,600 Total,,600,209,,2500,title:forklift_certified
+bodyweight_goals,bench_bw,Bench Your Bodyweight,bench,1.0,33,,250,
+bodyweight_goals,squat_1_5bw,Squat 1.5x Bodyweight,squat,1.5,51,,300,
+bodyweight_goals,dead_2bw,Deadlift Double Bodyweight,deadlift,2.0,94,,400,
+bodyweight_goals,first_pullup,Your First Real Pull-up,pull_up,1,12,,100,title:chin_achiever
+bodyweight_goals,ten_pullups,Ten Pull-ups,pull_up,10,70,,400,
