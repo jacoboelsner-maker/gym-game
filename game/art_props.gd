@@ -4,6 +4,7 @@ extends RefCounted
 
 const EQUIP_DIR := "res://modules/art/output/equipment/"
 const CHARACTER := "res://modules/art/output/character/gym_character.glb"
+const GymLevelProps := preload("res://modules/gym-level/level/props.gd")
 const CharacterBodyScript := preload("res://modules/art/godot/gym_character_body.gd")
 
 
@@ -30,7 +31,23 @@ static func make_loose(item: String, mass_kg: float) -> ChaosProp:
 		sb.get_parent().remove_child(sb)
 		sb.free()
 	rb.add_child(scene)
+	# Swap the look for the gym kit's matching model (same size, so the physics
+	# shape from Blender still fits). Keeps loose props in the same style as the racks.
+	var kit := GymLevelProps.art_visual(item, _mesh_aabb(scene))
+	if kit:
+		scene.visible = false
+		rb.add_child(kit)
 	return rb
+
+
+static func _mesh_aabb(scene: Node) -> AABB:
+	var out := AABB()
+	var first := true
+	for mi in scene.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = _rel(scene, mi) * (mi as MeshInstance3D).get_aabb()
+		out = b if first else out.merge(b)
+		first = false
+	return out
 
 
 static func _rel(root: Node, n: Node) -> Transform3D:

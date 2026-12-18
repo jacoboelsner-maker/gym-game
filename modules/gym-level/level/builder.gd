@@ -3,6 +3,7 @@
 extends RefCounted
 
 const P := preload("res://modules/gym-level/level/palette.gd")
+const K := preload("res://modules/gym-level/level/mesh_kit.gd")
 
 
 static func _apply_opts(node: Node3D, pos: Vector3, opts: Dictionary) -> void:
@@ -46,6 +47,35 @@ static func box(parent: Node3D, size: Vector3, pos: Vector3, color: Color, opts 
 	var s := BoxShape3D.new()
 	s.size = size
 	return _wrap(parent, m, s, pos, color, opts)
+
+
+## Box with bevelled edges (opts.bevel, default 0.02). Same collision as box().
+static func rbox(parent: Node3D, size: Vector3, pos: Vector3, color: Color, opts := {}) -> Node3D:
+	var s := BoxShape3D.new()
+	s.size = size
+	return _wrap(parent, K.chamfer_box(size, opts.get("bevel", 0.02)), s, pos, color, opts)
+
+
+## Any mesh, wrapped like the other helpers. Collision only if `shape` is given.
+static func mesh(parent: Node3D, m: Mesh, pos: Vector3, color: Color, opts := {}, shape: Shape3D = null) -> Node3D:
+	if shape == null:
+		opts["collide"] = false
+	return _wrap(parent, m, shape, pos, color, opts)
+
+
+## Rounded-end cylinder (soft edges). axis like cylinder().
+static func rcylinder(parent: Node3D, radius: float, height: float, pos: Vector3, color: Color, axis := "y", opts := {}) -> Node3D:
+	var s := CylinderShape3D.new()
+	s.radius = radius
+	s.height = height
+	if not opts.has("rot"):
+		if axis == "x":
+			opts["rot"] = Vector3(0, 0, 90)
+		elif axis == "z":
+			opts["rot"] = Vector3(90, 0, 0)
+	if not opts.get("collide", true):
+		s = null
+	return _wrap(parent, K.soft_cylinder(radius, height, opts.get("round", 0.3)), s, pos, color, opts)
 
 
 ## axis: "y" (upright), "x" or "z" (lying along that axis).
