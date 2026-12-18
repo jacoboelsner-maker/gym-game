@@ -19,7 +19,6 @@ var bar: HBoxContainer
 var help: PanelContainer
 var help_hint: Control
 var _shown := "~"
-var _help_auto := -1.0
 
 
 func _init(p: GamePolish = null) -> void:
@@ -42,16 +41,14 @@ func _ready() -> void:
 	help_hint.position = Vector2(24, 270)
 	help_hint.modulate.a = 0.85
 	add_child(help_hint)
-	# First time ever playing: show the controls card for a bit.
-	var save_path := str(polish.game.get("save_path"))
-	if not FileAccess.file_exists(save_path):
-		_help_auto = 14.0
 
 
+## The controls card. While it's open, the first-day tips (same F1 key) step aside.
 func show_help(on: bool) -> void:
 	help.visible = on
-	if not on:
-		_help_auto = -1.0
+	var tut = polish.game.get("tutorial")
+	if tut and tut.active:
+		tut.visible = not on
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -60,12 +57,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _process(delta: float) -> void:
-	if _help_auto > 0.0 and not polish.is_busy():
-		_help_auto -= delta
-		help.visible = true
-		if _help_auto <= 0.0:
-			show_help(false)
+func _process(_delta: float) -> void:
 	var hud := polish.hud()
 	var text := ""
 	if hud and "_prompt" in hud and hud._prompt:

@@ -1,0 +1,94 @@
+# Builds the Windows version of the game every time something is merged
+# into main, and puts it on the repo's Releases page as GymGame-Windows.zip.
+# You can also start it by hand: Actions tab > "Windows build" > Run workflow.
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Needed so the build can publish the zip on the Releases page.
+permissions:
+  contents: write
+
+# If two merges land close together, only the newest build finishes.
+concurrency:
+  group: windows-build
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.8"
+  RELEASE_TAG: windows-latest
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Get the game files
+        uses: actions/checkout@v5
+
+      - name: Download Godot and the Windows export template
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p "$RUNNER_TEMP/godot"
+          cd "$RUNNER_TEMP/godot"
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+          echo "GODOT=$RUNNER_TEMP/godot/godot" >> "$GITHUB_ENV"
+          # The template pack is big (~1.3 GB); only the Windows files are kept.
+          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          tdir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$tdir"
+          unzip -qj templates.tpz templates/version.txt 'templates/windows_*_x86_64*.exe' -d "$tdir"
+          rm templates.tpz
+          ls -la "$tdir"
+
+      - name: Prepare the project (first-time import)
+        run: timeout 600 "$GODOT" --headless --path . --import
+
+      - name: Check the game still starts
+        run: timeout 300 "$GODOT" --headless --path . res://tests/smoke_test.tscn
+
+      - name: Build GymGame.exe
+        run: |
+          set -euo pipefail
+          mkdir -p builds/windows
+          timeout 900 "$GODOT" --headless --path . --export-release "Windows" builds/windows/GymGame.exe
+          test -s builds/windows/GymGame.exe
+
+      - name: Zip it up
+        run: |
+          set -euo pipefail
+          short_sha="${GITHUB_SHA::7}"
+          cat > builds/windows/HOW-TO-PLAY.txt <<TXT
+          Gym Game (build ${short_sha}, $(date -u +%Y-%m-%d))
+
+          1. Unzip this whole folder first (right-click the zip > Extract All).
+          2. Double-click GymGame.exe.
+          3. If Windows says "Windows protected your PC", click "More info",
+             then "Run anyway". It shows because the game isn't signed.
+
+          Your save lives in %APPDATA%\Godot\app_userdata\Gym Game
+          so downloading a newer build keeps your progress.
+          TXT
+          cd builds/windows
+          zip -9 -q ../GymGame-Windows.zip GymGame.exe HOW-TO-PLAY.txt
+          ls -la ..
+
+      - name: Publish on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          short_sha="${GITHUB_SHA::7}"
+          gh release delete "$RELEASE_TAG" --cleanup-tag --yes || true
+          gh release create "$RELEASE_TAG" builds/GymGame-Windows.zip \
+            --target "$GITHUB_SHA" \
+            --title "Latest Windows build ($(date -u +%Y-%m-%d), ${short_sha})" \
+            --notes "Built automatically from main at ${short_sha}. Download GymGame-Windows.zip below, unzip it, and double-click GymGame.exe. See HOW-TO-PLAY.txt inside the zip." \
+            --latest

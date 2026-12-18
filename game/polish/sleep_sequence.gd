@@ -60,7 +60,6 @@ func play(day: int) -> void:
 	visible = true
 	var report := _report.duplicate(true)
 	var pl := polish.player()
-	var hud := polish.hud()
 	if pl and "input_locked" in pl:
 		pl.input_locked = true
 	Audio.stop_music(1.2)
@@ -71,8 +70,7 @@ func play(day: int) -> void:
 	tw.tween_property(dn, "forced_hour", 26.0, 1.0)
 	tw.parallel().tween_property(_shade, "color:a", 1.0, 1.0)
 	await tw.finished
-	if hud:
-		hud.visible = false
+	polish.set_game_ui_visible(false)
 	# 2) Zzz + overnight report.
 	_clear()
 	var z := UiTheme.title_label("z z Z", 90, Color("9ab0ff"))
@@ -109,8 +107,7 @@ func play(day: int) -> void:
 	_content.modulate.a = 1.0
 	title.pivot_offset = Vector2(400, 80)
 	_content.scale = Vector2.ONE
-	if hud:
-		hud.visible = true
+	polish.set_game_ui_visible(true)
 	Audio.play_music(2.0)
 	Audio.play(&"rep_complete")
 	var up := create_tween()

@@ -96,3 +96,15 @@ func sim() -> GymSim:
 
 func hud() -> Control:
 	return game.get("hud")
+
+
+## Show/hide the game's own UI layer (HUD, rep meter, first-day tips) together.
+func set_game_ui_visible(on: bool) -> void:
+	var h := hud()
+	if h == null:
+		return
+	var layer := h.get_parent()
+	if layer is CanvasLayer:
+		layer.visible = on
+	else:
+		h.visible = on

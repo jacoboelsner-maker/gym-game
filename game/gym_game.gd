@@ -32,6 +32,7 @@ var player: GymPlayer
 var sim: GymSim
 var hud: Control
 var meter: RepMeter
+var tutorial: GymTutorial
 var mg := GSRepMinigame.new()
 var day_flow := GSDayFlow.new()
 
@@ -61,6 +62,9 @@ func _ready() -> void:
 	sim = GymSim.new()
 	if FileAccess.file_exists(save_path):
 		sim.load_from_file(save_path)
+		if sim.done_for_day:
+			# Quit while in bed: nothing would ever flip the day (N only toggles). Sleep now.
+			sim.end_day()
 	sim.body_changed.connect(_on_body_changed)
 	_setup_shop()
 	sim.personal_record.connect(_on_pr)
@@ -89,6 +93,10 @@ func _ready() -> void:
 	meter = RepMeter.new()
 	meter.game = mg
 	ui.add_child(meter)
+	tutorial = GymTutorial.new()
+	ui.add_child(tutorial)
+	if sim.day == 1:
+		tutorial.begin()
 
 	UiBus.day_done_requested.connect(_on_day_done)
 	# Chaos: HUD slider <-> Chaos autoload, gag lines -> feed.
@@ -121,6 +129,8 @@ func _process(delta: float) -> void:
 	player.strength_kg = sim.base_1rm("deadlift")
 	if Engine.get_process_frames() % 15 == 0:
 		_push_stats()
+	if tutorial.active and not player.input_locked and Vector2(player.velocity.x, player.velocity.z).length() > 1.0:
+		tutorial.notify("moved")
 
 
 func _find_target() -> void:
@@ -204,7 +214,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_UP, KEY_DOWN:
 			if _target.get("kind", "") == "station":
 				var lift: String = STATIONS[_target.station].lift
-				_weights[lift] = maxf(2.5, _weight_for(lift) + (2.5 if k == KEY_UP else -2.5))
+				var min_w := maxf(2.5, float(GSData.lift(lift).get("bar", 0.0)))  # never below the empty bar
+				_weights[lift] = maxf(min_w, _weight_for(lift) + (2.5 if k == KEY_UP else -2.5))
 
 
 func _interact() -> void:
@@ -220,6 +231,7 @@ func _interact() -> void:
 				player.body.kick_jiggle(Vector3(0, -0.5, 0.3))
 				Audio.play(&"eat_chomp", player.global_position)
 				_bump_goal("chicken")
+				tutorial.notify("ate")
 			else:
 				UiBus.feed_message.emit("Your stomach says no. Not one more bite.", Color("ff8a1f"))
 		"pose":
@@ -240,8 +252,12 @@ func _start_set(station: String, use_point: Node3D) -> void:
 	var w := _weight_for(info.lift)
 	var r := sim.start_set(info.lift, w)
 	if not r["ok"]:
-		UiBus.feed_message.emit(str(r["reason"]), Color("ff6b6b"))
+		var why := str(r["reason"])
+		if sim.energy < 5.0 or sim.hours_left_today() <= 0.0:
+			why += "  Press N to sleep."
+		UiBus.feed_message.emit(why, Color("ff6b6b"))
 		return
+	tutorial.notify("set_started")
 	_set_lift = info.lift
 	_set_anim = info.anim
 	var station_node := use_point.get_parent() as Node3D
@@ -264,6 +280,7 @@ func _on_rep_finished(result: Dictionary) -> void:
 	if p.get("impossible", false):
 		result["success"] = false
 	var c := sim.commit_rep(result)
+	tutorial.notify("rep")
 	if result["success"]:
 		player.body.do_rep(_set_anim)
 		player.body.add_pump(0.05)
@@ -289,10 +306,12 @@ func _end_set() -> void:
 		return
 	mg.phase = GSRepMinigame.Phase.IDLE
 	_next_rep_in = -1.0
+	tutorial.notify("set_ended")
+	var day_before := sim.day
 	var s := sim.end_set()
 	last_set = s
 	UiBus.feed_message.emit("%s: %d reps, form %s" % [GSData.lift(_set_lift)["name"], s["reps"], s["grade"]], Color("7cff4f"))
-	if s["reps"] > 0:
+	if s["reps"] > 0 and sim.day == day_before:  # passing out flips the day inside end_set
 		_bump_goal("sets")
 		Audio.play(&"rep_complete")
 	Audio.set_music_intensity(0.0)
@@ -322,10 +341,11 @@ func _on_day_done(done: bool) -> void:
 		UiBus.feed_message.emit("Too late to get up. You're out cold.", Color("ff8a1f"))
 
 
-func _on_done_changed(done: bool) -> void:
-	# Offline, the day flips inside the "done" signal, so this can arrive late
-	# with a stale true. Trust the sim's current state.
-	done = sim.done_for_day
+func _on_done_changed(_done: bool) -> void:
+	# Read the sim, not the signal: in solo the day flips *inside* this same signal,
+	# so by the time we get "done = true" the new day has already started. Using the
+	# stale value left the HUD showing "done" and N had to be pressed twice next day.
+	var done := sim.done_for_day
 	UiBus.crew_changed.emit([{name = UiBus.local_name, color_index = 0, pump = player.body.pump, is_host = true, done_for_day = done, is_local = true}])
 	if done:
 		sim.save_to_file(save_path)
@@ -333,6 +353,12 @@ func _on_done_changed(done: bool) -> void:
 
 func _on_day_flipped(day: int, reports: Dictionary) -> void:
 	var report: Dictionary = reports.get("local", {})
+	# Passing out at 2 AM can end the day mid-set: free the player.
+	mg.phase = GSRepMinigame.Phase.IDLE
+	_next_rep_in = -1.0
+	if shop_ui == null and _mirror_layer == null:
+		player.unlock()
+	tutorial.notify("day")
 	sim.save_to_file(save_path)
 	Shop.save_game(shop_save_path)
 	UiBus.day_flipped.emit(day)
@@ -505,6 +531,7 @@ func _open_shop() -> void:
 		UiBus.feed_message.emit(str(c["reason"]), Color("ff8a1f"))
 		return
 	sim.do_activity("shop_trip")
+	tutorial.notify("money")
 	_shop_layer = CanvasLayer.new()
 	_shop_layer.layer = 5
 	add_child(_shop_layer)
@@ -536,6 +563,7 @@ func _work_shift() -> void:
 	var pay := 120
 	Shop.earn(PID, pay, "job shift")
 	Audio.play(&"purchase")
+	tutorial.notify("money")
 	UiBus.feed_message.emit("Worked a 4-hour shift stacking protein tubs. +$%d (25%% to the gym fund)" % pay, Color("7cff4f"))
 	Shop.save_game(shop_save_path)
 
@@ -596,6 +624,7 @@ func _on_mirror_finished(result: Dictionary) -> void:
 	player.body.play_pose("double_biceps")
 	player.body.add_pump(0.2)
 	_bump_goal("pose")
+	tutorial.notify("posed")
 	if grade in ["S", "A"]:
 		Audio.play(&"crowd_cheer")
 	UiBus.feed_message.emit("Mirror routine: grade %s, %d points. Strangers tipped you $%d." % [grade, int(result.get("score", 0)), pay], Color("ffd23f"))

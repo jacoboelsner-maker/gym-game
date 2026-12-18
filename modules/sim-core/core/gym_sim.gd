@@ -424,7 +424,6 @@ func end_set() -> Dictionary:
 	for pr in prs:
 		personal_record.emit(lift_id, pr["kind"], pr["value"])
 
-	pass_time(ACTIVITY_HOURS["set"])
 	var summary := {
 		"lift_id": lift_id, "weight": weight, "reps": reps, "avg_form": avg_form,
 		"failed": _set["failed"], "e1rm": e1rm, "stimulus": _set["stimulus"],
@@ -433,6 +432,9 @@ func end_set() -> Dictionary:
 		"grade": _grade(avg_form),
 	}
 	_set = {}
+	# Clear the set before time passes: passing out at 2 AM ends the day, and
+	# that used to call end_set() again forever (stack overflow crash).
+	pass_time(ACTIVITY_HOURS["set"])
 	set_finished.emit(summary)
 	body_changed.emit(get_body_snapshot())
 	return summary
@@ -947,7 +949,7 @@ func save_to_file(path: String = DEFAULT_SAVE_PATH) -> bool:
 	if f == null:
 		push_error("GymSim: cannot write %s" % path)
 		return false
-	f.store_string(JSON.stringify(to_dict(), "\t"))
+	f.store_string(JSON.stringify(to_dict(), "\t", true, true))  # full precision: no drift on reload
 	f.close()
 	return true
 

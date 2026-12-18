@@ -35,8 +35,7 @@ func _ready() -> void:
 	var pl := polish.player()
 	if pl and "input_locked" in pl:
 		pl.input_locked = true
-	if polish.hud():
-		polish.hud().visible = false
+	polish.set_game_ui_visible(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Audio.play_music(3.0)
 	_build()
@@ -167,7 +166,7 @@ func start_game() -> void:
 	if _leaving:
 		return
 	_leaving = true
-	polish.prompt_bar.help.visible = false   # the first-run card comes back once in game
+	polish.prompt_bar.show_help(false)
 	var pl := polish.player()
 	var to: Camera3D = pl.camera if pl and "camera" in pl else null
 	var tw := create_tween().set_parallel()
@@ -180,12 +179,10 @@ func start_game() -> void:
 		to.current = true
 	cam.queue_free()
 	visible = false
-	if polish.hud():
-		polish.hud().visible = true
+	polish.set_game_ui_visible(true)
 	if pl and "input_locked" in pl:
 		pl.input_locked = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	UiBus.feed_message.emit("Walk up to a station and press E. F1 shows the controls.", Color.WHITE)
 	queue_free()
 	polish.title = null
 
