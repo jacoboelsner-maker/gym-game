@@ -14,8 +14,9 @@ build. Imported together so the root settings stay in one place.
 | ui-hud | Menus and HUD | imported, tests pass |
 | mirror-posing | Mirror flexing minigame | imported, tests pass |
 | npcs | Gym regulars and their antics | imported, tests pass |
+| audio | Sound effects and music (all generated in code) | imported, wired to reps, PRs, eating, posing, jumps |
+| art | Blender character and equipment (.glb) | imported; loose plates/dumbbells used as physics props, character behind F2 |
 | content-data | Balance tables (exercises, foods, milestones, day clock) | imported, data only, not wired yet |
-| audio | Sound effects and music | not imported yet |
 
 Rules: a module only talks to others through its signals/autoloads listed in
 its own README. The glue that connects modules lives in `res://game/`.

@@ -28,6 +28,7 @@ A comedic 4-player co-op gym sim made in Godot 4 (free game engine).
 | R | Rack the bar (end the set) |
 | 1 to 5 at the mirror | Flex poses |
 | N | I'm done for today (sleep, muscles grow overnight) |
+| F2 | Swap to the Blender-made character (preview: no animations yet) |
 | Esc | Let go of the mouse |
 
 Your progress saves on its own after every set and every night.

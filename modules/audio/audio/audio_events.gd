@@ -1,0 +1,45 @@
+class_name GymAudioEvents
+extends RefCounted
+## The one table to edit when adding or tuning sounds.
+## Gameplay code only ever says Audio.play(&"plate_drop") and never touches files,
+## so swapping a placeholder for a real recording is a one-line change here.
+##
+## Keys per event:
+##   synth       Array of procedural sounds layered together (see GymSfxSynth.SOUNDS)
+##   files       Optional Array of audio file paths (res://modules/audio/...). If present and the files
+##               exist, they REPLACE the synth sound; one is picked at random per play.
+##   bus         Which mixer bus: Music, SFX, Voice, UI, Ambience
+##   volume_db   Base loudness. 0 = as generated, -6 = about half as loud.
+##   pitch       [min, max] random pitch per play, to stop repetition fatigue.
+##   variants    How many procedural variants to pre-generate (picked at random).
+##   cooldown_ms Ignore repeat calls closer than this (stops 4 players stacking 40 clangs).
+##   max_voices  At most this many copies playing at once.
+##   duck_music  Optional dB to dip the music by while this plays (big moments).
+
+const EVENTS := {
+	# Lifting
+	&"plate_clink": {"synth": [&"clang"], "bus": "SFX", "volume_db": -6.0, "pitch": [0.92, 1.1], "variants": 4, "cooldown_ms": 40, "max_voices": 6},
+	&"plate_drop": {"synth": [&"clang_heavy"], "bus": "SFX", "volume_db": 0.0, "pitch": [0.9, 1.05], "variants": 3, "cooldown_ms": 80, "max_voices": 4},
+	&"rep_grunt": {"synth": [&"grunt"], "bus": "Voice", "volume_db": -3.0, "pitch": [0.85, 1.2], "variants": 5, "cooldown_ms": 150, "max_voices": 4},
+	&"max_effort_grunt": {"synth": [&"grunt_strain"], "bus": "Voice", "volume_db": 0.0, "pitch": [0.9, 1.1], "variants": 3, "cooldown_ms": 600, "max_voices": 2},
+	&"rep_complete": {"synth": [&"ding"], "bus": "UI", "volume_db": -8.0, "pitch": [1.0, 1.0], "variants": 1, "cooldown_ms": 60, "max_voices": 3},
+	&"personal_record": {"synth": [&"ding", &"cheer"], "bus": "SFX", "volume_db": 0.0, "pitch": [0.97, 1.03], "variants": 2, "cooldown_ms": 1500, "max_voices": 1, "duck_music": -8.0},
+	&"crowd_cheer": {"synth": [&"cheer"], "bus": "Ambience", "volume_db": -2.0, "pitch": [0.95, 1.05], "variants": 3, "cooldown_ms": 1000, "max_voices": 2, "duck_music": -5.0},
+
+	# Physics chaos
+	&"jump_boing": {"synth": [&"boing"], "bus": "SFX", "volume_db": -4.0, "pitch": [0.85, 1.25], "variants": 3, "cooldown_ms": 60, "max_voices": 4},
+	&"ragdoll_hit": {"synth": [&"thud"], "bus": "SFX", "volume_db": -2.0, "pitch": [0.8, 1.15], "variants": 4, "cooldown_ms": 50, "max_voices": 6},
+	&"swing_whoosh": {"synth": [&"whoosh"], "bus": "SFX", "volume_db": -6.0, "pitch": [0.9, 1.2], "variants": 3, "cooldown_ms": 80, "max_voices": 4},
+	&"footstep": {"synth": [&"footstep"], "bus": "SFX", "volume_db": -14.0, "pitch": [0.85, 1.15], "variants": 4, "cooldown_ms": 90, "max_voices": 8},
+	&"pants_rip": {"synth": [&"rip"], "bus": "SFX", "volume_db": -2.0, "pitch": [0.9, 1.1], "variants": 2, "cooldown_ms": 500, "max_voices": 2},
+
+	# Nutrition and substances
+	&"eat_chomp": {"synth": [&"chomp"], "bus": "SFX", "volume_db": -3.0, "pitch": [0.9, 1.15], "variants": 4, "cooldown_ms": 120, "max_voices": 4},
+	&"drink_gulp": {"synth": [&"gulp"], "bus": "SFX", "volume_db": -5.0, "pitch": [0.9, 1.1], "variants": 3, "cooldown_ms": 150, "max_voices": 3},
+	&"cough": {"synth": [&"cough"], "bus": "Voice", "volume_db": -3.0, "pitch": [0.9, 1.15], "variants": 3, "cooldown_ms": 800, "max_voices": 2},
+
+	# Posing, shop, UI
+	&"pose_flex": {"synth": [&"sparkle"], "bus": "SFX", "volume_db": -6.0, "pitch": [0.95, 1.1], "variants": 3, "cooldown_ms": 300, "max_voices": 2},
+	&"purchase": {"synth": [&"cash"], "bus": "UI", "volume_db": -4.0, "pitch": [1.0, 1.0], "variants": 1, "cooldown_ms": 100, "max_voices": 2},
+	&"ui_click": {"synth": [&"click"], "bus": "UI", "volume_db": -10.0, "pitch": [0.95, 1.05], "variants": 2, "cooldown_ms": 30, "max_voices": 3},
+}
