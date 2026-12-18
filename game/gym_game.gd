@@ -198,7 +198,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_interact()
 		KEY_F2:
 			player.toggle_blender_character()
-			UiBus.feed_message.emit("Character: " + ("Blender model (preview, no animations yet)" if player.using_blender else "animated cartoon body"), Color.WHITE)
+			UiBus.feed_message.emit("Character: " + ("Blender model" if player.using_blender else "cartoon body") + " (F2 to swap)", Color.WHITE)
 		KEY_UP, KEY_DOWN:
 			if _target.get("kind", "") == "station":
 				var lift: String = STATIONS[_target.station].lift
@@ -217,6 +217,7 @@ func _interact() -> void:
 				UiBus.feed_message.emit("*chews boiled chicken sadly* (+31 g protein)", Color.WHITE)
 				player.body.kick_jiggle(Vector3(0, -0.5, 0.3))
 				Audio.play(&"eat_chomp", player.global_position)
+				player.anim_event(&"eat")
 				_bump_goal("chicken")
 			else:
 				UiBus.feed_message.emit("Your stomach says no. Not one more bite.", Color("ff8a1f"))
@@ -246,6 +247,7 @@ func _start_set(station: String, use_point: Node3D) -> void:
 	var d := station_node.global_position - use_point.global_position
 	var face := atan2(d.x, d.z) if d.length() > 0.05 else use_point.global_rotation.y
 	player.lock_to(use_point.global_position, face)
+	player.anim_event(&"set_start", station)
 	meter.title = "%s  %.1f kg" % [GSData.lift(info.lift)["name"], w]
 	hud.set_prompt("")
 	UiBus.ui_sound.emit("click")
@@ -264,6 +266,7 @@ func _on_rep_finished(result: Dictionary) -> void:
 	var c := sim.commit_rep(result)
 	if result["success"]:
 		player.body.do_rep(_set_anim)
+		player.anim_event(&"rep")
 		player.body.add_pump(0.05)
 		var hard := float(result.get("difficulty", 0.0)) > 0.75
 		Audio.play(&"max_effort_grunt" if hard else &"rep_grunt", player.global_position)
@@ -273,6 +276,7 @@ func _on_rep_finished(result: Dictionary) -> void:
 		player.body.kick_jiggle(Vector3(0, -2.0, 0.5))
 		player.body.redness = 1.0
 		Audio.play(&"plate_drop", player.global_position)
+		player.anim_event(&"rep_fail")
 		# Failed a heavy rep: the bar wins. Ragdoll more the higher the chaos.
 		if Chaos.roll(0.3, 1.0):
 			_ragdoll_after_fail = true
@@ -328,6 +332,7 @@ func _on_done_changed(done: bool) -> void:
 
 func _on_day_flipped(day: int, reports: Dictionary) -> void:
 	var report: Dictionary = reports.get("local", {})
+	player.anim_event(&"sleep")
 	sim.save_to_file(save_path)
 	Shop.save_game(shop_save_path)
 	UiBus.day_flipped.emit(day)

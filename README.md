@@ -32,7 +32,7 @@ A comedic 4-player co-op gym sim made in Godot 4 (free game engine).
 | Space during a set | Hold to brace, tap in the green to lift, hold to lower |
 | R | Rack the bar (end the set) |
 | N | I'm done for today (sleep, muscles grow overnight) |
-| F2 | Swap to the Blender-made character (preview: no animations yet) |
+| F2 | Swap between the cartoon body and the Blender-made character (both animated; the game remembers your pick) |
 | Esc | Let go of the mouse |
 
 Your progress saves on its own after every set and every night.
@@ -51,6 +51,7 @@ Your progress saves on its own after every set and every night.
 
 - Engine: Godot 4.8, Jolt physics, Forward+ renderer.
 - Smoke test: `godot --headless --path . res://tests/smoke_test.tscn`
+- Blender character animation test: `godot --headless --path . res://tests/blender_anim_test.tscn` (add `-- <dir>` under xvfb-run with `--rendering-driver opengl3` for screenshots)
 - Screenshots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/screenshots.tscn -- docs/screenshots`
 - The playable scene is `game/gym_game.tscn`; `game/gym_game.gd` is the glue between modules.
 - Never push straight to `main`; open a pull request.
