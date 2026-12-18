@@ -17,6 +17,10 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var game = packed.instantiate()
+	if not ("save_path" in game):
+		check(false, "gym_game.gd compiles")
+		quit(1)
+		return
 	game.save_path = "user://smoke_test_save.json"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.save_path))
 	root.add_child(game)
@@ -26,6 +30,13 @@ func _initialize() -> void:
 	check(player != null, "player spawned")
 	check(player.body != null, "player has a cartoon body")
 	check(get_nodes_in_group("station_use_point").size() >= 4, "level has stations")
+	var art_props := get_nodes_in_group("loose_prop").filter(func(n): return n.has_meta("art_item"))
+	check(art_props.size() >= 5 and art_props[0] is RigidBody3D, "Blender plates/dumbbells are rigid bodies (%d)" % art_props.size())
+	check(art_props[0].get_children().any(func(c): return c is CollisionShape3D), "art props kept their collision")
+	player.toggle_blender_character()
+	check(player.using_blender and player.blender_char != null and player.blender_char.visible, "Blender character swaps in")
+	player.toggle_blender_character()
+	check(not player.using_blender and player.body.visible, "and back to the cartoon body")
 	# Walk to the bench and do a set via the real minigame.
 	var bench: Node3D
 	for n in get_nodes_in_group("station_use_point"):

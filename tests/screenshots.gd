@@ -33,6 +33,13 @@ func _initialize() -> void:
 	game.player.body.play_pose("double_biceps")
 	await _frames(60)
 	await _shot(out + "/3_mirror.png")
+	game.player.unlock()
+	game._posing = false
+	game.player.global_position = Vector3(0, 0.2, -1.0)
+	game.player.set_camera_yaw(0.0)
+	game.player.toggle_blender_character()
+	await _frames(40)
+	await _shot(out + "/4_blender_character.png")
 	quit()
 
 

@@ -13,9 +13,13 @@ var body: CartoonBody
 var cam_pivot: Node3D
 var spring: SpringArm3D
 var camera: Camera3D
+var blender_char: Node3D       # optional Blender-made character (F2)
+var using_blender := false
+var _last_stats := {}
 var frozen := false          # true while doing a set or posing
 var _yaw := 0.0
 var _pitch := -0.25
+var _step_t := 0.0
 
 
 func _ready() -> void:
@@ -84,6 +88,7 @@ func _physics_process(delta: float) -> void:
 		if not frozen and Input.is_action_just_pressed("jump"):
 			velocity.y = JUMP_SPEED
 			body.kick_jiggle(Vector3(0, 1.0, 0))
+			Audio.play(&"jump_boing", global_position)
 	else:
 		velocity.y -= GRAVITY * delta
 	var was_air := not is_on_floor()
@@ -93,6 +98,10 @@ func _physics_process(delta: float) -> void:
 	if dir.length() > 0.1:
 		var target := atan2(dir.x, dir.z)
 		body.rotation.y = lerp_angle(body.rotation.y, target, minf(1.0, delta * 12.0))
+		_step_t += delta * speed
+		if _step_t > 1.6 and is_on_floor():
+			_step_t = 0.0
+			Audio.play(&"footstep", global_position, {"volume_db": -10.0})
 		# Little cartoon bounce while walking.
 		body.position.y = absf(sin(Time.get_ticks_msec() * 0.012)) * 0.06
 	else:
@@ -110,3 +119,36 @@ func lock_to(pos: Vector3, facing_yaw: float) -> void:
 func unlock() -> void:
 	frozen = false
 	body.play_pose("relaxed")
+
+
+## Swap between the animated cartoon body and the Blender-made model.
+## The Blender model has the same body-stat shape keys but no animations yet.
+func toggle_blender_character() -> void:
+	if blender_char == null:
+		blender_char = ArtProps.make_character()
+		if blender_char == null:
+			return
+		add_child(blender_char)
+		# Its rest pose is a T-pose; drop the arms to the sides.
+		var sk := blender_char.find_child("Skeleton3D", true, false) as Skeleton3D
+		if sk:
+			for side in [["LeftUpperArm", 1.0], ["RightUpperArm", -1.0]]:
+				var i := sk.find_bone(side[0])
+				if i != -1:
+					sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3(0, 0, 1), side[1] * 1.35))
+	using_blender = not using_blender
+	blender_char.visible = using_blender
+	body.visible = not using_blender
+	apply_blender_stats(_last_stats)
+
+
+func apply_blender_stats(stats: Dictionary) -> void:
+	_last_stats = stats
+	if blender_char and using_blender:
+		blender_char.rotation.y = body.rotation.y
+		blender_char.call("apply_stats", stats)
+
+
+func _process(_d: float) -> void:
+	if blender_char and using_blender:
+		blender_char.rotation.y = body.rotation.y

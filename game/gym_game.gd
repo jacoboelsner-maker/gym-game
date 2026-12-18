@@ -47,12 +47,14 @@ func _ready() -> void:
 	level.preview_mode = false
 	add_child(level)
 	level.set_upgrade_slots_visible(false)
+	_spawn_art_props()
 
 	sim = GymSim.new()
 	if FileAccess.file_exists(save_path):
 		sim.load_from_file(save_path)
 	sim.body_changed.connect(_on_body_changed)
 	sim.personal_record.connect(_on_pr)
+	UiBus.ui_sound.connect(func(kind): if kind in ["click", "hover", "back"]: Audio.play(&"ui_click"))
 	sim.comedy_event.connect(func(_id, text): UiBus.feed_message.emit(text, Color("ffd23f")))
 	mg.rep_finished.connect(_on_rep_finished)
 	# Offline day flip: one player here; coop-net replaces this with GSDayFlow.bind_coop_net.
@@ -161,6 +163,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				var poses: Array = player.body.pose_names()
 				player.body.play_pose(poses[mini(k - KEY_1, poses.size() - 1)])
 				player.body.oil = minf(player.body.oil + 0.1, 1.0)
+				Audio.play(&"pose_flex", player.global_position)
 			KEY_E, KEY_ESCAPE:
 				_posing = false
 				player.unlock()
@@ -173,6 +176,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	match k:
 		KEY_E:
 			_interact()
+		KEY_F2:
+			player.toggle_blender_character()
+			UiBus.feed_message.emit("Character: " + ("Blender model (preview, no animations yet)" if player.using_blender else "animated cartoon body"), Color.WHITE)
 		KEY_UP, KEY_DOWN:
 			if _target.get("kind", "") == "station":
 				var lift: String = STATIONS[_target.station].lift
@@ -190,6 +196,7 @@ func _interact() -> void:
 			elif r["eaten"] > 0:
 				UiBus.feed_message.emit("*chews boiled chicken sadly* (+31 g protein)", Color.WHITE)
 				player.body.kick_jiggle(Vector3(0, -0.5, 0.3))
+				Audio.play(&"eat_chomp", player.global_position)
 				_bump_goal("chicken")
 			else:
 				UiBus.feed_message.emit("Your stomach says no. Not one more bite.", Color("ff8a1f"))
@@ -248,9 +255,13 @@ func _on_rep_finished(result: Dictionary) -> void:
 	if result["success"]:
 		player.body.do_rep(_set_anim)
 		player.body.add_pump(0.05)
+		var hard := float(result.get("difficulty", 0.0)) > 0.75
+		Audio.play(&"max_effort_grunt" if hard else &"rep_grunt", player.global_position)
+		Audio.set_music_intensity(clampf(float(result.get("difficulty", 0.0)) * 1.2, 0.0, 1.0))
 	else:
 		player.body.kick_jiggle(Vector3(0, -2.0, 0.5))
 		player.body.redness = 1.0
+		Audio.play(&"plate_drop", player.global_position)
 	if c["set_over"]:
 		_end_set()
 	else:
@@ -267,6 +278,8 @@ func _end_set() -> void:
 	UiBus.feed_message.emit("%s: %d reps, form %s" % [GSData.lift(_set_lift)["name"], s["reps"], s["grade"]], Color("7cff4f"))
 	if s["reps"] > 0:
 		_bump_goal("sets")
+		Audio.play(&"rep_complete")
+	Audio.set_music_intensity(0.0)
 	_weights.erase(_set_lift)
 	player.unlock()
 	sim.save_to_file(save_path)
@@ -274,6 +287,8 @@ func _end_set() -> void:
 
 func _on_pr(lift_id: String, kind: String, value: float) -> void:
 	if kind == "weight":
+		Audio.play(&"personal_record")
+		Audio.play(&"crowd_cheer")
 		UiBus.report_pr(UiBus.local_name, GSData.lift(lift_id)["name"], roundf(value * 2.2046), "LB")
 
 
@@ -324,6 +339,7 @@ func _on_body_changed(snap: Dictionary, instant := false) -> void:
 		"calves": g.call("calves"), "neck": (g.call("back") + g.call("shoulders")) * 0.4,
 	}
 	player.body.apply_stats_dict(stats, instant)
+	player.apply_blender_stats(stats)
 
 
 func _push_stats() -> void:
@@ -349,3 +365,23 @@ func _bump_goal(id: String) -> void:
 			goal.progress = mini(goal.progress + 1, goal.target)
 			goal.done = goal.progress >= goal.target
 	UiBus.goals_changed.emit(_goals)
+
+
+## Loose Blender-made plates and dumbbells on the floor, as rigid bodies for chaos.
+func _spawn_art_props() -> void:
+	var items := [
+		["Plate_20kg", 20.0, Vector3(-2.6, 0.3, -2.2)], ["Plate_10kg", 10.0, Vector3(-2.2, 0.3, -2.6)],
+		["Plate_5kg", 5.0, Vector3(1.8, 0.3, -1.8)], ["Dumbbell_10kg", 10.0, Vector3(-3.2, 0.2, -5.6)],
+		["Dumbbell_15kg", 15.0, Vector3(-3.0, 0.2, -5.0)], ["Kettlebell_16kg", 16.0, Vector3(2.6, 0.3, -2.8)],
+	]
+	for it in items:
+		var rb := ArtProps.make_loose(it[0], it[1])
+		if rb == null:
+			continue
+		rb.position = it[2]
+		if str(it[0]).begins_with("Plate"):
+			rb.rotation_degrees = Vector3(0, 0, 90)  # lie flat
+		level.add_child(rb)
+		rb.body_entered.connect(func(_b): if rb.linear_velocity.length() > 2.0: Audio.play(&"plate_clink", rb.global_position))
+		rb.contact_monitor = true
+		rb.max_contacts_reported = 2
