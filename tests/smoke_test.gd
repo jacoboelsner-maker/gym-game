@@ -52,21 +52,29 @@ func _ready() -> void:
 	check(game._target.get("station", "") == "bench", "bench is the interaction target")
 	game._interact()
 	check(game.sim.is_set_active(), "set started at bench")
-	# Play 2 perfect-ish reps by driving the minigame directly.
+	# Play 2 reps of the controller minigame: mash to lockout, hold to lower.
+	var mg: TapLift = game.mg
+	check(mg.style == TapLift.Style.MASH, "bench is a mash lift")
 	for rep in 2:
-		var mg: GSRepMinigame = game.mg
-		mg.press()
-		while mg.brace_meter < GSRepMinigame.BRACE_TARGET:
+		var guard := 0
+		while mg.phase == GSRepMinigame.Phase.BRACE and guard < 200:
+			guard += 1
 			mg.update(0.016)
-		mg.release()
-		while mg.marker_pos() < GSRepMinigame.LIFT_ZONE_CENTER:
+		guard = 0
+		while mg.phase == GSRepMinigame.Phase.LIFT and guard < 2000:
+			guard += 1
+			if guard % 6 == 0:   # ~10 taps a second
+				game._unhandled_input(_key_event(KEY_SPACE, true))
+				game._unhandled_input(_key_event(KEY_SPACE, false))
 			mg.update(0.016)
-		mg.press()
-		mg.release()
-		mg.press()
+		check(mg.phase == GSRepMinigame.Phase.LOWER, "rep %d: mashing locks the bar out" % (rep + 1))
+		while mg._phase_t < TapLift.LOCKOUT_PAUSE:
+			mg.update(0.016)
+		game._unhandled_input(_key_event(KEY_SPACE, true))
 		while mg.lower_time < GSRepMinigame.LOWER_TARGET_SEC:
 			mg.update(0.016)
-		mg.release()
+		game._unhandled_input(_key_event(KEY_SPACE, false))
+		check(mg.result.get("success", false) and float(mg.result.get("form", 0)) > 0.6, "rep %d: good form (%.2f)" % [rep + 1, float(mg.result.get("form", 0))])
 		game._next_rep_in = -1.0
 		if game.sim.is_set_active():
 			game._begin_rep()
@@ -153,3 +161,11 @@ func _ready() -> void:
 		await get_tree().process_frame
 	print("RESULT: %s (%d failure(s))" % ["OK" if fails == 0 else "FAILED", fails])
 	get_tree().quit(0 if fails == 0 else 1)
+
+
+func _key_event(k: int, pressed: bool) -> InputEventKey:
+	var ev := InputEventKey.new()
+	ev.keycode = k
+	ev.physical_keycode = k
+	ev.pressed = pressed
+	return ev

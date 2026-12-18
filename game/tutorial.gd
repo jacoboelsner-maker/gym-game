@@ -11,7 +11,7 @@ const UiFx = preload("res://modules/ui-hud/ui/theme/ui_fx.gd")
 const STEPS := [
 	{id = "moved", text = "WELCOME TO THE GARAGE\nWASD to walk, Shift to run. Click the window, then move the mouse to look around."},
 	{id = "set_started", text = "LIFT SOMETHING\nWalk up to the BENCH (or any station) and press E.\nUp / Down arrows change the weight first."},
-	{id = "rep", text = "DO A REP\nHold SPACE to brace and let go in the green.\nTap SPACE when the marker hits the green zone.\nThen hold SPACE to lower it slowly."},
+	{id = "rep", text = "DO A REP\nMASH SPACE (controller: A) to push the bar to the green line.\nHeavy reps get stuck halfway. Mash harder!\nThen HOLD SPACE (A) to lower it slowly."},
 	{id = "set_ended", text = "NICE REP\nKeep going until you fail, or press R to rack the bar."},
 	{id = "ate", text = "REFUEL\nWalk to the fridge and press E to eat boiled chicken.\nProtein makes muscles grow overnight."},
 	{id = "posed", text = "ADMIRE YOURSELF\nWalk to the mirror and press E. Hit D F J K on the beat to pose.\nGood routines earn tips."},

@@ -9,7 +9,8 @@ const UiTheme = preload("res://modules/ui-hud/ui/theme/ui_theme.gd")
 const CONTROLS := [
 	["WASD", "walk"], ["SHIFT", "run"], ["SPACE", "jump"], ["MOUSE", "look (click to grab)"],
 	["E", "use station / fridge / mirror, pick up"], ["LMB", "throw what you hold"],
-	["UP/DOWN", "change weight"], ["SPACE", "in a set: brace, lift, lower"], ["R", "rack the bar (or flop over)"],
+	["UP/DOWN", "change weight"], ["SPACE", "in a set: MASH to push, HOLD to lower"],
+	["Q", "curls and rows: alternate Q / E"], ["R", "rack the bar (or flop over)"],
 	["J", "work a shift ($)"], ["B", "shop"], ["+/-", "chaos level"],
 	["N", "done for today (sleep)"], ["F2", "Blender character preview"], ["ESC", "pause"],
 ]
@@ -19,6 +20,7 @@ var bar: HBoxContainer
 var help: PanelContainer
 var help_hint: Control
 var _shown := "~"
+var _help_pad := false
 
 
 func _init(p: GamePolish = null) -> void:
@@ -68,12 +70,18 @@ func _process(_delta: float) -> void:
 	if polish.is_busy():
 		text = ""
 	elif sim and sim.is_set_active():
-		text = "[SPACE] lift    [R] rack it"
+		var alt: bool = TapLift.style_for(str(polish.game.get("_set_lift"))) == TapLift.Style.ALTERNATE
+		text = "[Q] [E] alternate    [SPACE] hold to lower    [R] rack it" if alt else "[SPACE] mash, then hold to lower    [R] rack it"
+		text = Pad.translate(text, alt)
 	elif pl and pl.get("held") != null:
 		text = "[LMB] THROW    [E] DROP"
 	elif text == "" and pl and pl.has_method("_nearest_prop") and not pl.get("is_ragdoll") and pl._nearest_prop(1.7) != null:
 		text = "[E] PICK UP"
 	visible = not (polish.title and polish.title.visible)
+	if not (sim and sim.is_set_active()):
+		text = Pad.translate(text)
+	if Pad.using_pad != _help_pad:
+		_rebuild_for_device()
 	if text != _shown:
 		_set_text(text)
 
@@ -116,6 +124,8 @@ func _chip_row(key: String, label: String, font_size: int) -> HBoxContainer:
 
 
 static func keycap(key: String, font_size := 26) -> PanelContainer:
+	if Pad.using_pad:
+		return Pad.pad_cap(key, font_size)
 	var p := PanelContainer.new()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := UiTheme.box(UiTheme.CREAM, UiTheme.INK, 3, 8, 4, 0)
@@ -146,13 +156,28 @@ func _build_help() -> void:
 	var t := UiTheme.title_label("CONTROLS", 34, UiTheme.YELLOW)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	v.add_child(t)
-	for c in CONTROLS:
+	for c in (Pad.PAD_CONTROLS if Pad.using_pad else CONTROLS):
 		v.add_child(_chip_row(c[0], c[1], 18))
 	var foot := Label.new()
-	foot.text = "F1 hides this. Progress saves after every set and every night."
+	foot.text = ("D-PAD ▶" if Pad.using_pad else "F1") + " hides this. Progress saves after every set and every night."
 	foot.add_theme_font_size_override("font_size", 15)
 	foot.add_theme_color_override("font_color", Color(0.8, 0.8, 0.9))
 	v.add_child(foot)
 	help.visible = false
 	add_child(help)
 	help.position = Vector2(24, 316)
+
+
+## Controller picked up or put down: swap every key cap for Xbox buttons (or back).
+func _rebuild_for_device() -> void:
+	_help_pad = Pad.using_pad
+	var was_open := help.visible
+	help.queue_free()
+	_build_help()
+	help.visible = was_open
+	help_hint.queue_free()
+	help_hint = _chip_row(Pad.key_name("F1"), "controls", 18)
+	help_hint.position = Vector2(24, 270)
+	help_hint.modulate.a = 0.85
+	add_child(help_hint)
+	_shown = "~"
