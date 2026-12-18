@@ -213,8 +213,8 @@ func step(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo():
 		return
-	var key_e: bool = event is InputEventKey and event.pressed and event.keycode == KEY_E
-	if event.is_action_pressed("posing_back") or (state == "results" and key_e):
+	var interact: bool = InputMap.has_action("interact") and event.is_action_pressed("interact")
+	if event.is_action_pressed("posing_back") or (state == "results" and interact):
 		get_viewport().set_input_as_handled()
 		close()
 		return
@@ -234,6 +234,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			release(lane)
 			return
+
+
+## Current bind for a lane, from the FlatBurrito Custom Keybinds when that autoload exists.
+func _key_label(lane: int) -> String:
+	var kb := get_node_or_null("/root/Keybinds")
+	if kb and kb.has_method("label"):
+		return str(kb.label("solo_pose_%d" % lane))
+	return LANES[lane]["key"]
 
 
 ## Button down (also used by tests).
@@ -543,7 +551,7 @@ func _draw_ui() -> void:
 		var held := flex.holding == i or (flex.hype_lane == i and flex.hype_left > 0.0 and int(game_time * 12) % 2 == 0)
 		o.draw_circle(c, 30.0 if held else 26.0, l["col"] if held else Color(l["col"], 0.75))
 		o.draw_string(font, c + Vector2(-9, 10), l["pad"], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color.BLACK)
-		_text(o, font, c + Vector2(44, 8), "%s   [%s]" % [l["name"], l["key"]], 24, Color.WHITE if held else Color(1, 1, 1, 0.8))
+		_text(o, font, c + Vector2(44, 8), "%s   [%s]" % [l["name"], _key_label(i)], 24, Color.WHITE if held else Color(1, 1, 1, 0.8))
 	_text(o, font, Vector2(60, 620), "HOLD to flex, let go in the GOLD.", 20, Color(1, 1, 1, 0.75))
 	_text(o, font, Vector2(60, 646), "Don't over-flex. Switch poses to chain.", 20, Color(1, 1, 1, 0.75))
 	# Flex meter (vertical, right of centre)
@@ -577,7 +585,7 @@ func _draw_ui() -> void:
 	_text(o, font, Vector2(560, 85), "%s  =  x%.2f     BEST %d     [Esc] leave" % [bonus, total_mult, best_score], 18, Color(1, 1, 1, 0.7))
 	if flex.hype_left > 0.0:
 		var l: Dictionary = LANES[flex.hype_lane]
-		_text(o, font, Vector2(960, 200), "HYPE MOMENT! MASH [%s] / [%s]!!" % [l["pad"], l["key"]], 64, l["col"], true)
+		_text(o, font, Vector2(960, 200), "HYPE MOMENT! MASH [%s] / [%s]!!" % [l["pad"], _key_label(flex.hype_lane)], 64, l["col"], true)
 		_text(o, font, Vector2(960, 260), "%d" % flex.hype_taps, 48, Color.WHITE, true)
 	for pp in ([] if state == "results" else _popups):
 		var col: Color = pp["col"]
