@@ -63,15 +63,15 @@ func _ready() -> void:
 	e.pressed = true
 	check(g.is_action_pressed(&"interact") and not e.is_action_pressed(&"interact"), "interact moved from E to G")
 	check(Keybinds.translate("[E] BENCH  [UP/DOWN] weight") == "[G] BENCH  [UP/DOWN] weight", "prompts show the new key")
-	check(Keybinds.add_bind("interact", k(KEY_T)) and Keybinds.add_bind("interact", k(KEY_Y)), "add a 2nd and 3rd bind")
+	check(Keybinds.add_bind("interact", k(KEY_K)) and Keybinds.add_bind("interact", k(KEY_Y)), "add a 2nd and 3rd bind")
 	check(not Keybinds.add_bind("interact", k(KEY_U)), "a 4th bind is refused (max %d)" % Keybinds.MAX_BINDS)
 	Keybinds.remove_bind("interact", "kb", 2)
-	check(Keybinds.get_binds("interact", "kb") == [k(KEY_G), k(KEY_T)], "remove a bind")
+	check(Keybinds.get_binds("interact", "kb") == [k(KEY_G), k(KEY_K)], "remove a bind")
 
 	# ---- conflicts + steal
 	Keybinds.add_bind("interact", k(KEY_B))
 	check(Keybinds.conflicts("interact", k(KEY_B)) == ["open_shop"], "B on interact conflicts with shop")
-	check(Keybinds.all_conflicts().size() == 1, "conflict list shows it")
+	check(Keybinds.all_conflicts().size() == 1, "conflict list shows it (%s)" % str(Keybinds.all_conflicts()))
 	Keybinds.steal("interact", k(KEY_B))
 	check(Keybinds.get_binds("open_shop", "kb").is_empty() and Keybinds.all_conflicts().is_empty(), "MOVE IT HERE takes B off the shop")
 
@@ -79,7 +79,7 @@ func _ready() -> void:
 	Keybinds.save_binds()
 	Keybinds.binds["interact"]["kb"] = [k(KEY_Z)]
 	Keybinds.load_binds()
-	check(Keybinds.get_binds("interact", "kb") == [k(KEY_G), k(KEY_T), k(KEY_B)], "binds load back from disk")
+	check(Keybinds.get_binds("interact", "kb") == [k(KEY_G), k(KEY_K), k(KEY_B)], "binds load back from disk")
 	check(Keybinds.get_binds("open_shop", "kb").is_empty(), "an emptied bind stays empty after loading")
 
 	# ---- reset
