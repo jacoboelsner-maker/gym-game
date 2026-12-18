@@ -1,0 +1,50 @@
+# On every pull request that touches the co-op code: downloads the GodotSteam
+# add-on and checks it has every Steam function the game's co-op uses.
+# Nothing is built or published.
+name: Steam add-on check
+
+on:
+  pull_request:
+    paths:
+      - "modules/coop-net/**"
+      - "game/coop/**"
+      - "tools/get_godotsteam.sh"
+      - "tests/steam_addon_check.*"
+      - ".github/workflows/steam-check.yml"
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.8"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download Godot
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot && chmod +x godot
+          echo "GODOT=$RUNNER_TEMP/godot/godot" >> "$GITHUB_ENV"
+
+      - name: Download GodotSteam
+        run: bash tools/get_godotsteam.sh
+
+      - name: Import the project
+        run: |
+          for attempt in 1 2 3; do
+            timeout 600 "$GODOT" --headless --path . --import && exit 0
+          done
+          exit 1
+
+      - name: Check the Steam functions the game uses
+        run: timeout 120 "$GODOT" --headless --path . res://tests/steam_addon_check.tscn
+
+      - name: Check the game still starts with Steam installed
+        run: timeout 300 "$GODOT" --headless --path . res://tests/smoke_test.tscn
