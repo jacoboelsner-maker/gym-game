@@ -175,6 +175,12 @@ func _ready() -> void:
 		await _key(KEY_N)
 	check(not player.input_locked, "player free after key spam")
 
+	# --- diet: a dirty bulk clearly adds fat, normal eating stays lean -----------
+	var normal_bf := _diet_run(["oats_pb", "boiled_chicken", "chicken_rice_box", "boiled_chicken", "pb_sandwich", "boiled_chicken", "eggs_6"])
+	var dirty_bf := _diet_run(["oats_pb", "chicken_rice_box", "pb_sandwich", "chicken_rice_box", "eggs_6", "pb_sandwich", "chicken_rice_box", "boiled_chicken", "oats_pb"])
+	check(normal_bf > 8.0 and normal_bf < 14.0, "skinny start, normal eating: about 10-12%% fat after 30 days (%.1f%%)" % normal_bf)
+	check(dirty_bf > normal_bf + 8.0, "dirty bulk clearly adds fat (%.1f%% vs %.1f%%)" % [dirty_bf, normal_bf])
+
 	# --- supplements and substances change the sim ------------------------------
 	await _supplements()
 
@@ -364,3 +370,26 @@ func _same(a: Variant, b: Variant) -> bool:
 	if typeof(a) in [TYPE_FLOAT, TYPE_INT] and typeof(b) in [TYPE_FLOAT, TYPE_INT]:
 		return absf(float(a) - float(b)) <= 1e-9 * maxf(1.0, absf(float(a)))
 	return a == b
+
+
+## 30 days of a fresh skinny (11% fat) sim: 10 sets a day, the menu spread between sets.
+func _diet_run(menu: Array) -> float:
+	var s := GymSim.new()
+	s.rng.seed = 7
+	s.body_fat_pct = 11.0
+	s.fat_kg = s.lean_mass_kg() * 11.0 / 89.0
+	for d in 30:
+		var mi := 0
+		for lift in ["bench", "squat", "deadlift", "curl", "row"]:
+			for k in 2:
+				if mi < menu.size():
+					s.eat(menu[mi], 1, 0.5)
+					mi += 1
+				var bar: float = GSData.lift(lift)["bar"]
+				s.auto_set(lift, maxf(maxf(bar, 2.5), snappedf(s.current_1rm(lift) * 0.72, 2.5)), 8, 0.7)
+		while mi < menu.size():
+			s.eat(menu[mi], 1, 0.5)
+			mi += 1
+		s.set_done_for_day(true)
+		s.end_day()
+	return s.body_fat_pct

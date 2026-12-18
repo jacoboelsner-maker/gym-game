@@ -53,6 +53,14 @@ const DEFAULT_SAVE_PATH := "user://gymsim_save.json"
 const GROWTH_RATE := 0.004          # mass gained per stimulus point at mass 0
 const FAT_SPEED := 2.0              # time compression for fat change (x real life)
 const KCAL_PER_KG_FAT := 7700.0
+## Calories a kg of new muscle costs out of the day's surplus. Real life is ~3000,
+## but game muscle grows many times faster than real muscle, so charging the real
+## bill drained a normal eater to 3% body fat in a month. TUNING guess (static so
+## tuning scripts can try values): a skinny start eating ~2,500 kcal ends a month
+## near 10-11% fat with lots of new muscle; a ~4,400 kcal dirty bulk ends near 24%.
+static var LEAN_GAIN_KCAL_PER_KG := 300.0
+## Scales calories burned per rep (was ~6 kcal a rep; a 10-set day burned ~500).
+static var TRAINING_KCAL_SCALE := 0.4
 const FATIGUE_PER_REP := 2.4        # scaled by intensity, share and form
 const FATIGUE_AWAKE_RECOVERY := 0.8 # per hour
 const FATIGUE_SLEEP_RECOVERY := 7.0 # per hour of perfect sleep
@@ -324,7 +332,7 @@ func commit_rep(rep: Dictionary) -> Dictionary:
 		muscles[g]["fatigue"] = minf(100.0, float(muscles[g]["fatigue"]) + add)
 		_set["fatigue_by_muscle"][g] = float(_set["fatigue_by_muscle"].get(g, 0.0)) + add
 	energy = maxf(0.0, energy - 0.6 * rel)
-	training_kcal_today += 6.0 * rel + 2.0
+	training_kcal_today += (6.0 * rel + 2.0) * TRAINING_KCAL_SCALE
 
 	# Injury check (rare). Bad form + fatigue + heavy + failure multiply risk.
 	var prime := _prime_mover(lift_id)
@@ -777,7 +785,7 @@ func sleep(hours: float = 8.0, quality: float = 0.8) -> Dictionary:
 
 	# Fat change from calorie balance (compressed time).
 	# Part of a surplus is spent building the new muscle (guess: 3000 kcal/kg lean).
-	var lean_gain_kcal := maxf(0.0, lean_mass_kg() - lean_before) * 3000.0
+	var lean_gain_kcal := maxf(0.0, lean_mass_kg() - lean_before) * LEAN_GAIN_KCAL_PER_KG
 	var fat_change := (balance - lean_gain_kcal) / KCAL_PER_KG_FAT * FAT_SPEED
 	if kcal_today <= 0.0:
 		fat_change = -0.15 * FAT_SPEED / 3.0  # skipped all meals: small loss, sad mood
