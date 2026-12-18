@@ -60,7 +60,8 @@ there with the **Run workflow** button.
 | B | Shop (1 hour trip). B or Esc to leave |
 | + / - | Chaos level up / down |
 | Up / Down arrows | Change the weight before a set, or pick what to eat at the fridge |
-| Space during a set | Hold to brace, tap in the green to lift, hold to lower |
+| Space during a set | MASH to push the bar up, then HOLD to lower it slowly and let go in the green |
+| Q / E during curls and rows | Alternate left, right, left, right to curl (same hand twice = fumble) |
 | R | Rack the bar (end the set) |
 | N | I'm done for today (sleep, muscles grow overnight) |
 | F2 | Swap between the cartoon body and the Blender-made character (both animated; the game remembers your pick) |
@@ -80,6 +81,37 @@ wakes up Hungry (+15% gains). Every 7 days the week's top Swolelord goes on the 
 
 ![the vote](docs/screenshots/7_swolelord_vote.png)
 ![the crowning](docs/screenshots/8_swolelord_crown.png)
+
+### Xbox controller
+
+Plug in (or pair) an Xbox controller any time. The on-screen buttons switch to
+Xbox buttons the moment you touch it, and back to keys when you touch the keyboard.
+
+| Button | Does |
+|---|---|
+| Left stick / right stick | Walk / look around |
+| A | Jump. In a set: **mash A** to push the bar up, then **hold A** to lower it |
+| LB / RB | Curls and rows: alternate LB, RB, LB, RB |
+| X | Use a station, the fridge or the mirror; pick up / drop |
+| RT | Throw what you're holding |
+| B | Rack the bar (end the set), or flop over. In menus: back |
+| Y | Shop |
+| D-pad up / down | Change the weight before a set |
+| D-pad left | Work a 4-hour shift |
+| D-pad right | Controls card |
+| View (two squares) | I'm done for today |
+| Menu (three lines) | Pause. In menus the stick / D-pad moves and A clicks |
+
+**How a rep works now:** after "GET SET", mash to push the bar to the green
+LOCKOUT line. The weight keeps pulling the bar down, and your GAS TANK drains
+while you're under it. Heavy reps hit a sticking point halfway up (the orange
+band): the bar sinks harder, everything shakes and the controller rumbles, so
+mash harder. Run out of gas on a near-max rep and the bar wins (ragdoll time).
+At the top, hold to lower slowly and let go in the green. Your rhythm, gas left
+and lowering still feed the same form score the sim always used.
+
+![grinding a heavy bench on keyboard](docs/screenshots/8_lift_keyboard_grind.png)
+![curls on an Xbox controller](docs/screenshots/9_lift_xbox_curl.png)
 
 On day 1, tips at the top of the screen walk you through it one step at a time (F1 swaps them for the full controls card).
 
@@ -127,6 +159,8 @@ Steam fee and an App ID).
 - Smoke test: `godot --headless --path . res://tests/smoke_test.tscn`
 - Blender character animation test: `godot --headless --path . res://tests/blender_anim_test.tscn` (add `-- <dir>` under xvfb-run with `--rendering-driver opengl3` for screenshots)
 - Swolelord vote rules: `godot --headless --path . -s res://tests/swolelord_test.gd`
+
+- Rep minigame: `game/lifting/tap_lift.gd` (TapLift, extends sim-core's GSRepMinigame, same result fields), drawn by `game/rep_meter.gd`. Test: `godot --headless --path . res://tests/tap_lift_test.tscn`. Controller: `game/controls/pad.gd` (autoload `Pad`), test `res://tests/pad_test.tscn`. Shots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/lift_shots.tscn -- <dir>`
 - Long playtest (30 scripted days of lifting, eating, posing, work, shop, save/reload, all-nighters): `godot --headless --path . res://tests/playtest.tscn -- --days=30`. Also look for `SCRIPT ERROR` lines in its output.
 - Windows build: `.github/workflows/windows-build.yml` runs on every push to `main` and replaces the `windows-latest` release. Local: `godot --headless --path . --export-release Windows builds/windows/GymGame.exe` (needs the 4.8 export templates). Preset is in `export_presets.cfg` (single .exe with the game data embedded; docs/ and tests/ left out).
 - Co-op tests: `GODOT=godot bash tests/coop_test.sh` (host + 3 bots + a refused 5th, real gym scene;
