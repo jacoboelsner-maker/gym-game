@@ -26,6 +26,13 @@ const STATIONS := {
 	"pullup": {"lift": "row", "anim": "curl"},
 }
 const USE_RANGE := 1.6
+## What's in the fridge (food ids from sim-core GSData or the content-data sheet).
+## Boiled chicken is first: it's the default and the star. Up/Down picks.
+const FRIDGE := [
+	"boiled_chicken", "chicken_rice_box", "seasoned_chicken", "eggs_6", "oats_pb",
+	"greek_yogurt", "pb_sandwich", "rice_bowl", "protein_shake", "banana", "black_coffee",
+]
+var _fridge_pick := 0
 
 var level: Node3D
 var player: GymPlayer
@@ -166,7 +173,8 @@ func _prompt_text() -> String:
 			var lift: String = STATIONS[_target.station].lift
 			return "[E] %s  %.1f KG    [UP/DOWN] weight" % [GSData.lift(lift)["name"].to_upper(), _weight_for(lift)]
 		"food":
-			return "[E] EAT BOILED CHICKEN"
+			var f := GSData.food(FRIDGE[_fridge_pick])
+			return "[E] EAT %s  %d KCAL %d G PROTEIN    [UP/DOWN] fridge" % [str(f["name"]).to_upper(), int(f["kcal"]), int(f["protein"])]
 		"pose":
 			return "[E] FLEX IN THE MIRROR"
 	return ""
@@ -215,7 +223,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			player.toggle_blender_character()
 			UiBus.feed_message.emit("Character: " + ("Blender model (preview, no animations yet)" if player.using_blender else "animated cartoon body"), Color.WHITE)
 		KEY_UP, KEY_DOWN:
-			if _target.get("kind", "") == "station":
+			if _target.get("kind", "") == "food":
+				_fridge_pick = posmod(_fridge_pick + (-1 if k == KEY_UP else 1), FRIDGE.size())
+				hud.set_prompt(_prompt_text())
+			elif _target.get("kind", "") == "station":
 				var lift: String = STATIONS[_target.station].lift
 				var min_w := maxf(2.5, float(GSData.lift(lift).get("bar", 0.0)))  # never below the empty bar
 				_weights[lift] = maxf(min_w, _weight_for(lift) + (2.5 if k == KEY_UP else -2.5))
@@ -226,14 +237,20 @@ func _interact() -> void:
 		"station":
 			_start_set(_target.station, _target.node)
 		"food":
-			var r := sim.eat("boiled_chicken", 1, 0.5)
+			var food_id: String = FRIDGE[_fridge_pick]
+			var f := GSData.food(food_id)
+			var r := sim.eat(food_id, 1, 0.5)
 			if not r.get("ok", true) and r["eaten"] == 0 and r.has("reason"):
 				UiBus.feed_message.emit(str(r["reason"]), Color("ff8a1f"))
 			elif r["eaten"] > 0:
-				UiBus.feed_message.emit("*chews boiled chicken sadly* (+31 g protein)", Color.WHITE)
+				if food_id == "boiled_chicken":
+					UiBus.feed_message.emit("*chews boiled chicken sadly* (+31 g protein)", Color.WHITE)
+				else:
+					UiBus.feed_message.emit("*eats %s* (+%d kcal, +%d g protein)" % [str(f["name"]).to_lower(), int(f["kcal"]), int(f["protein"])], Color.WHITE)
 				player.body.kick_jiggle(Vector3(0, -0.5, 0.3))
 				Audio.play(&"eat_chomp", player.global_position)
-				_bump_goal("chicken")
+				if "chicken" in f.get("tags", []):
+					_bump_goal("chicken")
 				tutorial.notify("ate")
 			else:
 				UiBus.feed_message.emit("Your stomach says no. Not one more bite.", Color("ff8a1f"))
@@ -524,13 +541,19 @@ func _setup_shop() -> void:
 			Audio.play(&"purchase")
 			UiBus.feed_message.emit("Bought: " + item_id.replace("_", " "), Color("7cff4f")))
 	Shop.item_used.connect(_on_item_used)
+	# Supplements, gear and gym upgrades change the sim (strength, recovery, form...).
+	sim.modifier = func(stat: String, base: float) -> float: return Shop.get_stat(PID, stat, base)
 	# Shop timers (supplements, effects) follow the sim's clock.
 	_last_hour = sim.hour
 	sim.clock_changed.connect(func(hour, _left):
 		if hour > _last_hour:
 			Shop.advance_time(hour - _last_hour)
-		_last_hour = hour)
-	sim.day_started.connect(func(_d, _r): _last_hour = sim.hour)
+			_last_hour = hour)
+	# Overnight: the hours asleep count too, so a 7-day steroid cycle is 7 days, not
+	# 7 days of awake time. Runs after growth, so effects still count for that night.
+	sim.day_started.connect(func(_d, _r):
+		Shop.advance_time(maxf(0.0, 24.0 + sim.hour - _last_hour))
+		_last_hour = sim.hour)
 
 
 func _open_shop() -> void:
@@ -582,6 +605,13 @@ func _on_item_used(pid: String, item_id: String, action: String, _item: Dictiona
 		return
 	if action == "consume" and not GSData.food(item_id).is_empty():
 		sim.eat(item_id, 1, 0.5)
+	elif action == "consume":
+		# Non-food supplements (protein powder): their protein/calories land today.
+		for e in _item.get("effects", []):
+			if e.get("stat", "") == "protein_g_add":
+				sim.protein_today += float(e["value"])
+			elif e.get("stat", "") == "calories_add":
+				sim.kcal_today += float(e["value"])
 	Audio.play(&"drink_gulp" if action == "drink" else &"eat_chomp")
 
 
