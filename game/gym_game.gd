@@ -103,6 +103,8 @@ func _ready() -> void:
 	UiBus.money_changed.emit(Shop.get_money(PID))
 	UiBus.feed_message.emit("Welcome to the garage. Walk up to a station and press E.", Color.WHITE)
 	_push_stats()
+	# Camera feel, lighting, juice, prompts, start screen, sleep sequence, pause menu.
+	add_child(GamePolish.new(self))
 
 
 # ------------------------------------------------------------------ per frame
@@ -321,6 +323,9 @@ func _on_day_done(done: bool) -> void:
 
 
 func _on_done_changed(done: bool) -> void:
+	# Offline, the day flips inside the "done" signal, so this can arrive late
+	# with a stale true. Trust the sim's current state.
+	done = sim.done_for_day
 	UiBus.crew_changed.emit([{name = UiBus.local_name, color_index = 0, pump = player.body.pump, is_host = true, done_for_day = done, is_local = true}])
 	if done:
 		sim.save_to_file(save_path)
