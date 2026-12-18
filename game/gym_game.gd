@@ -35,6 +35,7 @@ var meter: RepMeter
 var tutorial: GymTutorial
 var mg := GSRepMinigame.new()
 var day_flow := GSDayFlow.new()
+var mates: SwoleMates   # AI swole mates (game/swole_mates/)
 
 var _target: Dictionary = {}     # what the player can interact with right now
 var _weights := {}               # lift id -> chosen weight (kg)
@@ -85,6 +86,7 @@ func _ready() -> void:
 		player.global_position = s.global_position + Vector3(0, 0.1, 0)
 		player.set_camera_yaw(s.global_rotation.y + PI)
 	_on_body_changed(sim.get_body_snapshot(), true)
+	_setup_swole_mates()
 
 	var ui := CanvasLayer.new()
 	add_child(ui)
@@ -106,7 +108,7 @@ func _ready() -> void:
 	Chaos.gag.connect(func(text): UiBus.feed_message.emit(text, Color("ff9aa8")))
 	Chaos.player_ragdolled.connect(func(p, _r): NpcEvents.report_chaos(p.global_position, 1.0, p))
 	NpcEvents.npc_barked.connect(_on_npc_bark)
-	UiBus.crew_changed.emit([{name = UiBus.local_name, color_index = 0, pump = 0.0, is_host = true, done_for_day = false, is_local = true}])
+	_emit_crew()
 	UiBus.goals_changed.emit(_goals)
 	UiBus.money_changed.emit(Shop.get_money(PID))
 	UiBus.feed_message.emit("Welcome to the garage. Walk up to a station and press E.", Color.WHITE)
@@ -138,7 +140,7 @@ func _find_target() -> void:
 	for n in get_tree().get_nodes_in_group("station_use_point"):
 		var st := str(n.get_meta("station", ""))
 		var d := _flat_dist(p, n.global_position)
-		if d < best_d and STATIONS.has(st):
+		if d < best_d and STATIONS.has(st) and not (mates and mates.spot_busy(n)):
 			best_d = d
 			best = {kind = "station", station = st, node = n}
 	for n in get_tree().get_nodes_in_group("food_spot"):
@@ -206,6 +208,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_E:
 			if not _target.is_empty():
 				_interact()
+		KEY_F3:
+			var n := mates.cycle_count()
+			UiBus.feed_message.emit("Swole mates in the crew: %d  (F3 to change)" % n, Color.WHITE)
 		KEY_F2:
 			player.toggle_blender_character()
 			UiBus.feed_message.emit("Character: " + ("Blender model (preview, no animations yet)" if player.using_blender else "animated cartoon body"), Color.WHITE)
@@ -344,9 +349,11 @@ func _on_done_changed(_done: bool) -> void:
 	# so by the time we get "done = true" the new day has already started. Using the
 	# stale value left the HUD showing "done" and N had to be pressed twice next day.
 	var done := sim.done_for_day
-	UiBus.crew_changed.emit([{name = UiBus.local_name, color_index = 0, pump = player.body.pump, is_host = true, done_for_day = done, is_local = true}])
+	_emit_crew()
 	if done:
 		sim.save_to_file(save_path)
+		if mates:
+			mates.local_went_to_bed()  # bots finish their day off-screen so it can flip
 
 
 func _on_day_flipped(day: int, reports: Dictionary) -> void:
@@ -360,6 +367,8 @@ func _on_day_flipped(day: int, reports: Dictionary) -> void:
 	sim.save_to_file(save_path)
 	Shop.save_game(shop_save_path)
 	UiBus.day_flipped.emit(day)
+	if mates:
+		mates.on_day_flipped()
 	var grown := []
 	for g in report.get("growth", {}).keys():
 		if float(report["growth"][g]) > 0.002:
@@ -492,7 +501,7 @@ func _add_npc_spot(kind: String, xform: Transform3D, stand: Vector3) -> void:
 ## NPCs talk a lot; show at most one line every 5 s (knockdowns always show).
 func _on_npc_bark(npc: Node, text: String, kind: String) -> void:
 	var now := Time.get_ticks_msec()
-	var important := kind in ["knocked_down", "hit_again", "angry"]
+	var important := kind in ["knocked_down", "hit_again", "angry", "pr", "bed"]
 	if not important and now - _last_bark_ms < 5000:
 		return
 	_last_bark_ms = now
@@ -626,3 +635,21 @@ func _on_mirror_finished(result: Dictionary) -> void:
 	if grade in ["S", "A"]:
 		Audio.play(&"crowd_cheer")
 	UiBus.feed_message.emit("Mirror routine: grade %s, %d points. Strangers tipped you $%d." % [grade, int(result.get("score", 0)), pay], Color("ffd23f"))
+
+
+# ------------------------------------------------------------------ AI swole mates
+
+func _setup_swole_mates() -> void:
+	mates = SwoleMates.new()
+	mates.name = "SwoleMates"
+	add_child(mates)
+	mates.mate_barked.connect(func(m, text, kind): _on_npc_bark(m, text, "angry" if kind == "fail" else kind))
+	mates.mates_changed.connect(_emit_crew)
+	mates.start(level, day_flow, -1, save_path.get_basename() + "_mates.json")
+
+
+func _emit_crew() -> void:
+	var crew := [{name = UiBus.local_name, color_index = 0, pump = player.body.pump if player else 0.0, is_host = true, done_for_day = sim.done_for_day, is_local = true}]
+	if mates:
+		crew.append_array(mates.crew_entries())
+	UiBus.crew_changed.emit(crew)
