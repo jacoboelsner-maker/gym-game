@@ -129,15 +129,12 @@ func _ready() -> void:
 	check(game.mirror != null, "mirror posing minigame opens")
 	var solo = game.mirror
 	check(solo._cam != null and solo._cam.current, "mirror camera shows your front")
+	solo.auto_play = true   # a bot holds and releases poses
 	var guard := 0
 	while solo.state == "play" and guard < 4000:
 		guard += 1
-		for n in solo.chart.notes:
-			if absf(float(n["time"]) - solo.song_time) < 0.02 and not n.get("_hit", false):
-				n["_hit"] = true
-				solo.press(int(n["lane"]))
 		solo.step(1.0 / 60.0)
-	check(solo.state == "results", "routine finished (grade %s)" % solo.scorer.grade())
+	check(solo.state == "results", "flex-off finished (grade %s, %d pts, gags %s)" % [solo.flex.grade(), solo.flex.score, solo.flex.gags_seen])
 	solo.close()
 	check(game.mirror == null and game.mirror_grade_today != "" and Shop.get_money(game.PID) > money_before, "posing pays tips")
 	# Money and shop: work a shift, open the shop, buy a headband.

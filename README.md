@@ -53,7 +53,7 @@ there with the **Run workflow** button.
 |---|---|
 | Click the game window | Grab the mouse (move it to look around) |
 | WASD, Shift, Space | Walk, run, jump |
-| E | Use what's in front of you: a station, the fridge, the mirror (posing rhythm game: D F J K). With nothing in front of you, pick up / drop a plate or dumbbell |
+| E | Use what's in front of you: a station, the fridge, the mirror (flex-off: hold X/A/Y/B or D F J K to flex, let go in the gold, don't over-flex). With nothing in front of you, pick up / drop a plate or dumbbell |
 | Left mouse | Throw what you're holding |
 | R (not in a set) | Flop over like a ragdoll |
 | J | Work a 4-hour shift for money |
