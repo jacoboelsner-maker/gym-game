@@ -10,14 +10,14 @@ const CharacterBodyScript := preload("res://modules/art/godot/gym_character_body
 ## Loads an equipment .glb as a loose physics prop. The importer turns the
 ## Blender collision proxies into StaticBody3D; we move those shapes onto a
 ## RigidBody3D so chaos physics can throw it around.
-static func make_loose(item: String, mass_kg: float) -> RigidBody3D:
+static func make_loose(item: String, mass_kg: float) -> ChaosProp:
 	var packed: PackedScene = load(EQUIP_DIR + item + ".glb")
 	if packed == null:
 		return null
 	var scene := packed.instantiate()
-	var rb := RigidBody3D.new()
+	var rb := ChaosProp.new()
 	rb.name = item
-	rb.mass = maxf(mass_kg, 0.5)
+	rb.weight_kg = maxf(mass_kg, 0.5)
 	rb.add_to_group("loose_prop")
 	rb.set_meta("art_item", item)
 	for sb in scene.find_children("*", "StaticBody3D", true, false):
