@@ -133,7 +133,10 @@ On the title screen click **PLAY WITH FRIENDS**, type your name, then:
 6. **Esc** opens the pause menu (the game keeps running for everyone) with
    **SAVE & LEAVE THE GYM**.
 
-7. **Voice chat**: hold **T** (or d-pad up) to talk. Friends hear you from
+7. Thrown plates, shoved dumbbells and the gym regulars (NPCs) are the same
+   on every screen: hit a friend with a plate and it knocks them over on
+   theirs too. Knock an NPC down and they get mad at you, not at a ghost.
+8. **Voice chat**: hold **T** (or d-pad up) to talk. Friends hear you from
    where you stand: loud up close, gone past about 28 m, muffled through
    walls. A yellow speaker icon floats over whoever is talking. The pause
    menu has the friends' volume, mic mode (hold T / open mic / off) and a
