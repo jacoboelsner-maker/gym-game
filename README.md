@@ -159,7 +159,6 @@ Steam fee and an App ID).
 - Smoke test: `godot --headless --path . res://tests/smoke_test.tscn`
 - Blender character animation test: `godot --headless --path . res://tests/blender_anim_test.tscn` (add `-- <dir>` under xvfb-run with `--rendering-driver opengl3` for screenshots)
 - Swolelord vote rules: `godot --headless --path . -s res://tests/swolelord_test.gd`
-
 - Rep minigame: `game/lifting/tap_lift.gd` (TapLift, extends sim-core's GSRepMinigame, same result fields), drawn by `game/rep_meter.gd`. Test: `godot --headless --path . res://tests/tap_lift_test.tscn`. Controller: `game/controls/pad.gd` (autoload `Pad`), test `res://tests/pad_test.tscn`. Shots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/lift_shots.tscn -- <dir>`
 - Long playtest (30 scripted days of lifting, eating, posing, work, shop, save/reload, all-nighters): `godot --headless --path . res://tests/playtest.tscn -- --days=30`. Also look for `SCRIPT ERROR` lines in its output.
 - Windows build: `.github/workflows/windows-build.yml` runs on every push to `main` and replaces the `windows-latest` release. Local: `godot --headless --path . --export-release Windows builds/windows/GymGame.exe` (needs the 4.8 export templates). Preset is in `export_presets.cfg` (single .exe with the game data embedded; docs/ and tests/ left out).
