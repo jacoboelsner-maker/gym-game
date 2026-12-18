@@ -33,6 +33,12 @@ const FUMBLE_COST := 0.03           # same hand twice on an alternate lift
 const LOCKOUT_PAUSE := 0.3          # beat at the top before lowering takes input
 const MIN_TAP_GAP := 0.025          # ignore key bounce
 
+## Set from Settings (mash difficulty / hold to mash). How far each tap pushes,
+## and whether holding the push button taps for you.
+static var mash_scale := 1.0
+static var hold_to_mash := false
+const AUTO_MASH_RATE := 8.0         # taps per second while held (an OK human mash)
+
 const ALTERNATE_LIFTS := ["curl", "row"]
 
 const FAIL_LINES := [
@@ -64,6 +70,8 @@ var _pending := 0.0
 var _phase_t := 0.0
 var _last_tap_t := -1.0
 var _gaps: Array[float] = []
+var _push_held := false
+var _auto_t := 0.0
 
 
 static func style_for(lift_id: String) -> int:
@@ -85,11 +93,15 @@ func start(p_difficulty: float, p_technique: float) -> void:
 	_phase_t = 0.0
 	_last_tap_t = -1.0
 	_gaps.clear()
+	_push_held = false
+	_auto_t = 0.0
 	super.start(p_difficulty, p_technique)
 
 
 ## A / SPACE. Mash push on MASH lifts, start lowering in LOWER.
 func press() -> void:
+	_push_held = true
+	_auto_t = 0.0
 	match phase:
 		Phase.LIFT:
 			if style == Style.MASH:
@@ -114,6 +126,7 @@ func press_side(side: int) -> void:
 
 
 func release() -> void:
+	_push_held = false
 	if phase == Phase.LOWER:
 		super.release()
 
@@ -128,7 +141,7 @@ func _tap(good: bool) -> void:
 	_last_tap_t = t
 	taps += 1
 	tap_flash = 1.0
-	_pending += PUSH_PER_TAP
+	_pending += PUSH_PER_TAP * mash_scale
 	tapped.emit(good)
 
 
@@ -150,6 +163,8 @@ func update(delta: float) -> void:
 			shake = maxf(0.0, shake - delta * 3.0)
 			if _phase_t < LOCKOUT_PAUSE:
 				return
+			if hold_to_mash and _push_held and not lower_held and lower_time == 0.0:
+				lower_held = true    # still holding from the push: that starts the lower
 			if lower_held:
 				lower_time += delta
 				if lower_time > LOWER_TARGET_SEC + LOWER_TOLERANCE_SEC:
@@ -164,6 +179,15 @@ func update(delta: float) -> void:
 
 
 func _update_lift(delta: float) -> void:
+	if hold_to_mash and _push_held:
+		# Accessibility: holding the push button taps steadily (alternating hands on curls).
+		_auto_t += delta
+		while _auto_t >= 1.0 / AUTO_MASH_RATE:
+			_auto_t -= 1.0 / AUTO_MASH_RATE
+			if style == Style.ALTERNATE:
+				press_side(0 if last_side != 0 else 1)
+			else:
+				_tap(true)
 	var tech := 1.1 - 0.04 * technique            # 5-star lifts sink ~20% slower
 	var sink := lerpf(SINK_EASY, SINK_HEAVY, pow(difficulty, 1.2)) * tech
 	var in_stick := bar > STICK_FROM and bar < STICK_TO

@@ -1,8 +1,10 @@
 class_name PolishTitleScreen
 extends Control
-## Start screen shown over the live gym: a slow camera drift across the garage,
-## the logo, and Continue / New game / Controls / Quit. Pressing Continue flies
-## the camera down behind the player and hands over control.
+## Main menu, shown over the live gym when the game boots: a slow camera drift
+## across the garage, the logo, and Continue / New game / Change my look /
+## Play with friends / Settings / FlatBurrito Custom Keybinds / Quit.
+## Pressing Continue flies the camera down behind the player and hands over control.
+## First time (no character yet) START LIFTING goes through the character creator.
 
 const UiTheme = preload("res://modules/ui-hud/ui/theme/ui_theme.gd")
 const LOOK_AT := Vector3(0, 1.4, -4.0)
@@ -15,6 +17,10 @@ var _menu: VBoxContainer
 var _confirm: VBoxContainer
 var _logo: Label
 var _leaving := false
+var _settings: Control
+
+## Set when the creator hands over to the gym, so you land straight in the game.
+static var skip_once := false
 
 
 func _init(p: GamePolish = null) -> void:
@@ -57,10 +63,13 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	# The settings screen on top handles its own input.
+	if is_instance_valid(_settings):
+		return
 	# Keep game keys (E, N, R...) from reaching the gym while the title is up.
 	if visible and event is InputEventKey:
 		if event.pressed and not event.echo and event.keycode in [KEY_ENTER, KEY_KP_ENTER] and not _confirm.visible:
-			start_game()
+			_start_pressed()
 		get_viewport().set_input_as_handled()
 
 
@@ -106,11 +115,13 @@ func _build() -> void:
 	var day := 1
 	if _has_save() and polish.sim():
 		day = int(polish.sim().day)
-	_menu.add_child(_button("CONTINUE  ·  DAY %d" % day if _has_save() else "START LIFTING", UiTheme.LIME, start_game))
+	_menu.add_child(_button("CONTINUE  ·  DAY %d" % day if _has_save() else "START LIFTING", UiTheme.LIME, _start_pressed))
 	if _has_save():
 		_menu.add_child(_button("NEW GAME", UiTheme.CYAN, _show_confirm.bind(true)))
+	_menu.add_child(_button("CHANGE MY LOOK", UiTheme.ORANGE, _open_creator.bind(false)))
 	_menu.add_child(_button("PLAY WITH FRIENDS", UiTheme.PINK, _play_with_friends))
-	_menu.add_child(_button("CONTROLS", UiTheme.YELLOW, func(): polish.prompt_bar.show_help(not polish.prompt_bar.help.visible)))
+	_menu.add_child(_button("SETTINGS", UiTheme.YELLOW, _open_settings.bind("video")))
+	_menu.add_child(_button("FLATBURRITO CUSTOM KEYBINDS", UiTheme.PURPLE.lightened(0.35), _open_settings.bind("keybinds")))
 	_menu.add_child(_button("QUIT", Color("ff9aa8"), func(): get_tree().quit()))
 
 	_confirm = VBoxContainer.new()
@@ -122,7 +133,7 @@ func _build() -> void:
 	_confirm.add_child(_button("NO, KEEP MY GAINS", UiTheme.LIME, _show_confirm.bind(false)))
 
 	var foot := Label.new()
-	foot.text = "ENTER to start  ·  F1 controls in game  ·  ESC pauses"
+	foot.text = "ENTER to start  ·  %s controls in game  ·  %s pauses" % [Keybinds.label("controls_card", "kb"), Keybinds.label("ui_pause", "kb")]
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	foot.add_theme_font_size_override("font_size", 18)
 	foot.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
@@ -156,6 +167,31 @@ func _button(text: String, color: Color, cb: Callable) -> Button:
 func _hover(b: Button, s: float) -> void:
 	b.pivot_offset = b.size / 2
 	b.create_tween().tween_property(b, "scale", Vector2.ONE * s, 0.1)
+
+
+func _open_settings(tab: String) -> void:
+	_settings = GameSettingsScreen.new(tab)
+	_settings.closed.connect(func(): _menu.get_child(0).grab_focus.call_deferred())
+	add_child(_settings)
+
+
+## First run (no character saved yet) makes your lifter before the first rep.
+func _start_pressed() -> void:
+	if not _has_save() and not FileAccess.file_exists(Looks.SAVE_PATH):
+		_open_creator(true)
+	else:
+		start_game()
+
+
+## The character creator, then back here (or straight into the gym when `play`).
+func _open_creator(play: bool) -> void:
+	if _leaving:
+		return
+	_leaving = true
+	skip_once = play
+	var creator_script: GDScript = load("res://game/creator/character_creator.gd")
+	creator_script.next_scene = str(polish.game.scene_file_path) if polish.game.scene_file_path != "" else "res://game/gym_game.tscn"
+	get_tree().change_scene_to_file("res://game/creator/character_creator.tscn")
 
 
 func _show_confirm(on: bool) -> void:
@@ -199,4 +235,6 @@ func _new_game() -> void:
 		var p := str(polish.game.get(key))
 		if p != "" and FileAccess.file_exists(p):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
-	get_tree().reload_current_scene()
+	# A fresh start: make (or tweak) your lifter, then straight into day 1.
+	_leaving = false
+	_open_creator(true)

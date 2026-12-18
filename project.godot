@@ -7,7 +7,7 @@ config_version=5
 
 config/name="Gym Game"
 config/description="Comedic 4-player co-op gym sim."
-run/main_scene="res://game/creator/character_creator.tscn"
+run/main_scene="res://game/gym_game.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
 [display]
@@ -61,6 +61,7 @@ NpcEvents="*res://modules/npcs/npcs/npc_events.gd"
 Shop="*res://modules/shop-upgrades/shop/shop.gd"
 Settings="*res://modules/ui-hud/ui/settings.gd"
 UiBus="*res://modules/ui-hud/ui/ui_bus.gd"
+Keybinds="*res://game/controls/keybinds.gd"
 Chaos="*res://modules/chaos-physics/chaos/chaos.gd"
 Audio="*res://modules/audio/audio/audio_manager.gd"
 Looks="*res://game/creator/looks.gd"

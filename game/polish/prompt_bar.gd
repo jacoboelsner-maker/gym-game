@@ -6,14 +6,19 @@ extends Control
 
 const UiTheme = preload("res://modules/ui-hud/ui/theme/ui_theme.gd")
 
+## The F1 card. Tokens are default key names, turned into the player's real binds
+## (FlatBurrito Custom Keybinds) by Keybinds.token_label. "walk"/"lift" = which screen.
 const CONTROLS := [
-	["WASD", "walk"], ["SHIFT", "run"], ["SPACE", "jump"], ["MOUSE", "look (click to grab)"],
-	["E", "use station / fridge / mirror, pick up"], ["LMB", "throw what you hold"],
-	["UP/DOWN", "change weight"], ["SPACE", "in a set: MASH to push, HOLD to lower"],
-	["Q", "curls and rows: alternate Q / E"], ["R", "rack the bar (or flop over)"],
-	["J", "work a shift ($)"], ["B", "shop"], ["+/-", "chaos level"],
-	["N", "done for today (sleep)"], ["F2", "swap character"], ["ESC", "pause"],
+	["WASD", "walk", "walk"], ["SHIFT", "", "run"], ["SPACE", "walk", "jump"],
+	["MOUSE", "", "look (click to grab)"],
+	["E", "walk", "use station / fridge / mirror, pick up"], ["LMB", "walk", "throw what you hold"],
+	["UP/DOWN", "walk", "change weight"], ["SPACE", "lift", "in a set: MASH to push, HOLD to lower"],
+	["Q", "lift", "curls and rows: alternate left / right"], ["R", "lift", "rack the bar"],
+	["R", "walk", "flop over"], ["J", "walk", "work a shift ($)"], ["B", "walk", "shop"],
+	["+/-", "walk", "chaos level"], ["N", "walk", "done for today (sleep)"], ["F2", "", "swap character"],
+	["ESC", "walk", "pause (settings and keybinds live here)"],
 ]
+const PAD_ONLY := {"MOUSE": "R-STICK", "SHIFT": "L3"}
 
 var polish: GamePolish
 var bar: HBoxContainer
@@ -39,10 +44,11 @@ func _ready() -> void:
 	bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	add_child(bar)
 	_build_help()
-	help_hint = _chip_row("F1", "controls", 18)
+	help_hint = _chip_row(Keybinds.label("controls_card"), "controls", 18)
 	help_hint.position = Vector2(24, 270)
 	help_hint.modulate.a = 0.85
 	add_child(help_hint)
+	Keybinds.binds_changed.connect(_rebuild_for_device)
 
 
 ## The controls card. While it's open, the first-day tips (same F1 key) step aside.
@@ -54,7 +60,7 @@ func show_help(on: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F1:
+	if Keybinds.pressed(event, &"controls_card"):
 		show_help(not help.visible)
 		get_viewport().set_input_as_handled()
 
@@ -72,7 +78,9 @@ func _process(_delta: float) -> void:
 	elif sim and sim.is_set_active():
 		var alt: bool = TapLift.style_for(str(polish.game.get("_set_lift"))) == TapLift.Style.ALTERNATE
 		text = "[Q] [E] alternate    [SPACE] hold to lower    [R] rack it" if alt else "[SPACE] mash, then hold to lower    [R] rack it"
-		text = Pad.translate(text, alt)
+		if TapLift.hold_to_mash:
+			text = "[SPACE] HOLD to push, let go, hold to lower    [R] rack it"
+		text = Keybinds.translate(text, "lift")
 	elif pl and pl.get("held") != null:
 		text = "[LMB] THROW    [E] DROP"
 	elif text == "" and pl and pl.has_method("_nearest_prop") and not pl.get("is_ragdoll") and pl._nearest_prop(1.7) != null:
@@ -156,10 +164,17 @@ func _build_help() -> void:
 	var t := UiTheme.title_label("CONTROLS", 34, UiTheme.YELLOW)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	v.add_child(t)
-	for c in (Pad.PAD_CONTROLS if Pad.using_pad else CONTROLS):
-		v.add_child(_chip_row(c[0], c[1], 18))
+	for c in CONTROLS:
+		var key: String = c[0]
+		if c[1] != "":
+			key = Keybinds.token_label(key, c[1])
+		elif Pad.using_pad:
+			key = PAD_ONLY.get(key, key)
+		if key == "--":
+			continue    # unbound in the keybinds menu
+		v.add_child(_chip_row(key, c[2], 18))
 	var foot := Label.new()
-	foot.text = ("D-PAD ▶" if Pad.using_pad else "F1") + " hides this. Progress saves after every set and every night."
+	foot.text = Keybinds.label("controls_card") + " hides this. Progress saves after every set and every night."
 	foot.add_theme_font_size_override("font_size", 15)
 	foot.add_theme_color_override("font_color", Color(0.8, 0.8, 0.9))
 	v.add_child(foot)
@@ -176,7 +191,7 @@ func _rebuild_for_device() -> void:
 	_build_help()
 	help.visible = was_open
 	help_hint.queue_free()
-	help_hint = _chip_row(Pad.key_name("F1"), "controls", 18)
+	help_hint = _chip_row(Keybinds.label("controls_card"), "controls", 18)
 	help_hint.position = Vector2(24, 270)
 	help_hint.modulate.a = 0.85
 	add_child(help_hint)

@@ -208,57 +208,61 @@ func _flat_dist(a: Vector3, b: Vector3) -> float:
 
 # ------------------------------------------------------------------ input
 
+var _push_down := false
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey) or event.echo:
-		return
-	var k: int = event.keycode
-	if player.is_ragdoll:
-		return
-	if sim.is_set_active() and k in [KEY_SPACE, KEY_Q, KEY_E]:
-		# SPACE / pad A mashes and holds; Q E / pad LB RB alternate on curls and rows.
-		if k == KEY_SPACE:
-			if event.pressed:
-				mg.press()
-			else:
-				mg.release()
-		elif event.pressed:
-			(mg as TapLift).press_side(0 if k == KEY_Q else 1)
-		get_viewport().set_input_as_handled()
-		return
-	if not event.pressed:
-		return
-	if mirror or posedown:
+	# Every control is a named action (FlatBurrito Custom Keybinds), so keys and
+	# pad buttons both land here. F2 / F3 are fixed debug keys.
+	if event.is_echo() or player.is_ragdoll:
 		return
 	if sim.is_set_active():
-		if k == KEY_R:
+		if event.is_action(&"lift_push"):
+			var down := event.is_pressed()   # edge only, so a trigger bind works too
+			if down != _push_down:
+				_push_down = down
+				if down:
+					mg.press()
+				else:
+					mg.release()
+			get_viewport().set_input_as_handled()
+		elif Keybinds.pressed(event, &"lift_left") or Keybinds.pressed(event, &"lift_right"):
+			(mg as TapLift).press_side(0 if Keybinds.pressed(event, &"lift_left") else 1)
+			get_viewport().set_input_as_handled()
+		elif Keybinds.pressed(event, &"lift_rack") and not (mirror or posedown):
 			_end_set()
+			player.no_flop_until = Time.get_ticks_msec() + 300   # same button as flop by default
+			get_viewport().set_input_as_handled()
+		return
+	if not event.is_pressed() or mirror or posedown:
 		return
 	if shop_ui:
-		if k == KEY_B or k == KEY_ESCAPE:
+		if Keybinds.pressed(event, &"open_shop") or Keybinds.pressed(event, &"ui_cancel") or Keybinds.pressed(event, &"ui_pause"):
 			_close_shop()
+			get_viewport().set_input_as_handled()
 		return
-	match k:
-		KEY_B:
-			_open_shop()
-		KEY_J:
-			_work_shift()
-		KEY_E:
-			if not _target.is_empty():
-				_interact()
-		KEY_F3:
-			var n := mates.cycle_count()
-			UiBus.feed_message.emit("Swole mates in the crew: %d  (F3 to change)" % n, Color.WHITE)
-		KEY_F2:
-			player.toggle_blender_character()
-			UiBus.feed_message.emit("Character: " + ("Blender model" if player.using_blender else "cartoon body") + " (F2 to swap)", Color.WHITE)
-		KEY_UP, KEY_DOWN:
-			if _target.get("kind", "") == "food":
-				_fridge_pick = posmod(_fridge_pick + (-1 if k == KEY_UP else 1), FRIDGE.size())
-				hud.set_prompt(_prompt_text())
-			elif _target.get("kind", "") == "station":
-				var lift: String = STATIONS[_target.station].lift
-				var min_w := maxf(2.5, float(GSData.lift(lift).get("bar", 0.0)))  # never below the empty bar
-				_weights[lift] = maxf(min_w, _weight_for(lift) + (2.5 if k == KEY_UP else -2.5))
+	if Keybinds.pressed(event, &"open_shop"):
+		_open_shop()
+	elif Keybinds.pressed(event, &"work_shift"):
+		_work_shift()
+	elif Keybinds.pressed(event, &"interact"):
+		if not _target.is_empty():
+			_interact()
+	elif Keybinds.pressed(event, &"weight_up") or Keybinds.pressed(event, &"weight_down"):
+		var up := Keybinds.pressed(event, &"weight_up")
+		if _target.get("kind", "") == "food":
+			_fridge_pick = posmod(_fridge_pick + (-1 if up else 1), FRIDGE.size())
+			hud.set_prompt(_prompt_text())
+		elif _target.get("kind", "") == "station":
+			var lift: String = STATIONS[_target.station].lift
+			var min_w := maxf(2.5, float(GSData.lift(lift).get("bar", 0.0)))  # never below the empty bar
+			_weights[lift] = maxf(min_w, _weight_for(lift) + (2.5 if up else -2.5))
+	elif event is InputEventKey and event.keycode == KEY_F3:
+		var n := mates.cycle_count()
+		UiBus.feed_message.emit("Swole mates in the crew: %d  (F3 to change)" % n, Color.WHITE)
+	elif event is InputEventKey and event.keycode == KEY_F2:
+		player.toggle_blender_character()
+		UiBus.feed_message.emit("Character: " + ("Blender model" if player.using_blender else "cartoon body") + " (F2 to swap)", Color.WHITE)
 
 
 func _interact() -> void:
@@ -298,6 +302,7 @@ func _weight_for(lift: String) -> float:
 
 
 func _start_set(station: String, use_point: Node3D) -> void:
+	_push_down = false
 	var info: Dictionary = STATIONS[station]
 	var w := _weight_for(info.lift)
 	var r := sim.start_set(info.lift, w)

@@ -164,6 +164,18 @@ func _ready() -> void:
 	var pd = game.posedown
 	check(pd != null and pd.vote.contestants.size() == 4, "Swolelord posedown starts with 4 posers")
 	check(not pd.vote.cast(pd.local_id, pd.local_id)["ok"], "you can't vote for yourself")
+	# Rebindable vote actions: skip ahead, step right, vote (never for yourself).
+	for a in ["vote_skip", "vote_next", "vote_confirm"]:
+		check(InputMap.has_action(a), "vote action %s exists" % a)
+	pd._unhandled_input(_action_event("vote_skip"))
+	check(pd.state == "vote", "vote_skip jumps to the vote")
+	var before_pick: int = pd._pick
+	pd._unhandled_input(_action_event("vote_next"))
+	check(pd._pick != before_pick, "vote_next moves the pick")
+	if pd.vote.contestants[pd._pick]["id"] == pd.local_id:
+		pd._unhandled_input(_action_event("vote_next"))
+	pd._unhandled_input(_action_event("vote_confirm"))
+	check(pd.vote.has_voted(pd.local_id), "vote_confirm casts your vote")
 	pd.auto_play = true
 	var g2 := 0
 	while is_instance_valid(pd) and pd.is_inside_tree() and g2 < 6000:
@@ -186,4 +198,11 @@ func _key_event(k: int, pressed: bool) -> InputEventKey:
 	ev.keycode = k
 	ev.physical_keycode = k
 	ev.pressed = pressed
+	return ev
+
+
+func _action_event(a: String) -> InputEventAction:
+	var ev := InputEventAction.new()
+	ev.action = a
+	ev.pressed = true
 	return ev

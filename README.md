@@ -102,6 +102,29 @@ Xbox buttons the moment you touch it, and back to keys when you touch the keyboa
 | View (two squares) | I'm done for today |
 | Menu (three lines) | Pause. In menus the stick / D-pad moves and A clicks |
 
+### Settings and FlatBurrito Custom Keybinds
+
+The game now opens on the **main menu** (start or continue, new game, change
+my look, play with friends, settings, keybinds, quit). The first time you press
+START LIFTING it takes you through the character creator, then straight into
+the gym. **SETTINGS** is also in the pause menu (Esc / Menu button).
+
+- **Video:** window mode (windowed, borderless fullscreen, exclusive fullscreen),
+  window size, VSync, FPS cap, render scale (lower = faster on weak PCs),
+  anti-aliasing, UI size.
+- **Audio:** everything, music, sound effects, grunts.
+- **Gameplay:** mash difficulty (Chill / Normal / Hard / GIGACHAD), mouse and
+  controller look speed, invert Y, screen shake, feed messages, PR! popups.
+- **Accessibility:** reduce flashing, colorblind-friendly controller button
+  colours, hold to mash (hold the push button and it taps for you), UI size.
+- **FLATBURRITO CUSTOM KEYBINDS:** every control, for keyboard + mouse and Xbox
+  controller separately. Up to 3 binds per action. Click a bind, press the new
+  key or button. Clashes on the same screen get flagged in orange, and you can
+  move the key over or keep it on both. ↺ resets one action, RESET THIS PAGE
+  resets them all. Saved right away; every on-screen prompt follows your binds.
+
+![FlatBurrito Custom Keybinds](docs/screenshots/settings/6_flatburrito_keyboard.png)
+
 **How a rep works now:** after "GET SET", mash to push the bar to the green
 LOCKOUT line. The weight keeps pulling the bar down, and your GAS TANK drains
 while you're under it. Heavy reps hit a sticking point halfway up (the orange
@@ -160,6 +183,7 @@ Steam fee and an App ID).
 - Blender character animation test: `godot --headless --path . res://tests/blender_anim_test.tscn` (add `-- <dir>` under xvfb-run with `--rendering-driver opengl3` for screenshots)
 - Swolelord vote rules: `godot --headless --path . -s res://tests/swolelord_test.gd`
 - Rep minigame: `game/lifting/tap_lift.gd` (TapLift, extends sim-core's GSRepMinigame, same result fields), drawn by `game/rep_meter.gd`. Test: `godot --headless --path . res://tests/tap_lift_test.tscn`. Controller: `game/controls/pad.gd` (autoload `Pad`), test `res://tests/pad_test.tscn`. Shots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/lift_shots.tscn -- <dir>`
+- Settings + keybinds: autoload `Keybinds` (`game/controls/keybinds.gd`) owns every rebindable action (list at the top of the file, saved to `user://keybinds.cfg`); game code reads named actions (`Keybinds.pressed(event, &"interact")`), and prompt text like `[E] BENCH` goes through `Keybinds.translate()`. Settings screen: `game/settings/settings_screen.gd` (values in the `Settings` autoload, `user://settings.cfg`). Test: `godot --headless --path . res://tests/keybinds_test.tscn`. Shots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/settings_shots.tscn -- <dir>`
 - Long playtest (30 scripted days of lifting, eating, posing, work, shop, save/reload, all-nighters): `godot --headless --path . res://tests/playtest.tscn -- --days=30`. Also look for `SCRIPT ERROR` lines in its output.
 - Windows build: `.github/workflows/windows-build.yml` runs on every push to `main` and replaces the `windows-latest` release. Local: `godot --headless --path . --export-release Windows builds/windows/GymGame.exe` (needs the 4.8 export templates). Preset is in `export_presets.cfg` (single .exe with the game data embedded; docs/ and tests/ left out).
 - Co-op tests: `GODOT=godot bash tests/coop_test.sh` (host + 3 bots + a refused 5th, real gym scene;
