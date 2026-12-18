@@ -70,6 +70,17 @@ there with the **Run workflow** button.
 
 Your progress saves on its own after every set and every night.
 
+### Every night: who is the SWOLELORD?
+
+When everyone presses N, the crew (plus gym regulars who've been training too) lines up at the mirror
+under spotlights. Each poser gets a stat card (PRs, sets, calories, overnight gains), everyone votes for
+who looks the most jacked (Left/Right and Enter, never yourself), the judges give their reasons, and
+the winner gets the crown. The Swolelord wears it all next day, gets $100 and +10% posing. Last place
+wakes up Hungry (+15% gains). Every 7 days the week's top Swolelord goes on the Wall of Swole.
+
+![the vote](docs/screenshots/7_swolelord_vote.png)
+![the crowning](docs/screenshots/8_swolelord_crown.png)
+
 On day 1, tips at the top of the screen walk you through it one step at a time (F1 swaps them for the full controls card).
 
 ![first-day tips](docs/screenshots/7_tutorial.png)
@@ -115,6 +126,7 @@ Steam fee and an App ID).
 - Polish layer (camera feel, lighting, juice, start screen, sleep sequence, pause): `game/polish/`, hooked in with one line in `gym_game.gd`. Screenshots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/polish_shots.tscn -- <dir>`
 - Smoke test: `godot --headless --path . res://tests/smoke_test.tscn`
 - Blender character animation test: `godot --headless --path . res://tests/blender_anim_test.tscn` (add `-- <dir>` under xvfb-run with `--rendering-driver opengl3` for screenshots)
+- Swolelord vote rules: `godot --headless --path . -s res://tests/swolelord_test.gd`
 - Long playtest (30 scripted days of lifting, eating, posing, work, shop, save/reload, all-nighters): `godot --headless --path . res://tests/playtest.tscn -- --days=30`. Also look for `SCRIPT ERROR` lines in its output.
 - Windows build: `.github/workflows/windows-build.yml` runs on every push to `main` and replaces the `windows-latest` release. Local: `godot --headless --path . --export-release Windows builds/windows/GymGame.exe` (needs the 4.8 export templates). Preset is in `export_presets.cfg` (single .exe with the game data embedded; docs/ and tests/ left out).
 - Co-op tests: `GODOT=godot bash tests/coop_test.sh` (host + 3 bots + a refused 5th, real gym scene;

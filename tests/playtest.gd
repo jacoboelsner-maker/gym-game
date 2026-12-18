@@ -275,10 +275,10 @@ func _pose() -> void:
 	player.global_position = spot.global_position + Vector3(0, 0.1, 0)
 	await _frames(3)
 	await _key(KEY_E)
-	if game._mirror_layer == null:
+	if game.mirror == null:
 		check(game.sim.hours_left_today() < 0.5, "E at the mirror opens the posing game")
 		return
-	var solo = game._mirror_layer.get_child(0)
+	var solo = game.mirror
 	var guard := 0
 	while solo.state == "play" and guard < 4000:
 		guard += 1
@@ -287,7 +287,7 @@ func _pose() -> void:
 				n["_hit"] = true
 				solo.press(int(n["lane"]))
 		solo.step(1.0 / 60.0)
-	solo.finished.emit(solo._result())
+	solo.close()
 	await _frames(2)
 
 

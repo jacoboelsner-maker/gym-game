@@ -14,8 +14,18 @@ const PID := "local"
 var shop_ui: Control
 var _shop_layer: CanvasLayer
 var _last_hour := -1.0
-var _mirror_layer: CanvasLayer
+var mirror: MirrorRoutine        # mirror posing routine while it runs
 const MIRROR_PAY := {"S": 80, "A": 50, "B": 30, "C": 15, "D": 5}
+## Nightly Swolelord vote (game/posedown.gd) after every day flip.
+var posedown_enabled := true
+var posedown: Posedown
+## Headless runs (robot playtest) settle the vote at once instead of playing the show.
+var posedown_instant_headless := true
+var _posedown_day := 0
+var mirror_grade_today := ""    # best mirror grade today, gives a small posedown bonus
+var mirror_score_today := 0     # best mirror score today, breaks posedown ties
+## Crown tally, Hungry buff, stat-card counters, Wall of Swole (game/swolelord_perks.gd).
+var swole := SwolelordPerks.new()
 
 ## Gym-level station id -> sim lift id + body animation.
 const STATIONS := {
@@ -90,6 +100,10 @@ func _ready() -> void:
 	player = GymPlayer.new()
 	player.name = "Player"
 	add_child(player)
+	swole.load_file(save_path.get_basename() + "_swolelord.json")
+	Posedown.build_wall(self, swole)
+	Posedown.place_crown.call_deferred(self, swole)
+	player.ragdolled.connect(func(_r): swole.today["ragdolls"] = int(swole.today["ragdolls"]) + 1)
 	var spawns: Array = level.get_player_spawns()
 	if spawns.size() > 0:
 		var s: Node3D = spawns[0]
@@ -140,7 +154,7 @@ func _process(delta: float) -> void:
 		_next_rep_in -= delta
 		if _next_rep_in <= 0.0 and sim.is_set_active():
 			_begin_rep()
-	if not sim.is_set_active() and _mirror_layer == null and not player.is_ragdoll:
+	if not sim.is_set_active() and mirror == null and posedown == null and not player.is_ragdoll:
 		_find_target()
 	player.interact_claimed = not _target.is_empty()
 	player.strength_kg = sim.base_1rm("deadlift")
@@ -208,7 +222,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not event.pressed:
 		return
-	if _mirror_layer:
+	if mirror or posedown:
 		return
 	if sim.is_set_active():
 		if k == KEY_R:
@@ -324,6 +338,7 @@ func _on_rep_finished(result: Dictionary) -> void:
 	else:
 		player.body.kick_jiggle(Vector3(0, -2.0, 0.5))
 		player.body.redness = 1.0
+		swole.today["fails"] = int(swole.today["fails"]) + 1
 		Audio.play(&"plate_drop", player.global_position)
 		player.anim_event(&"rep_fail")
 		# Failed a heavy rep: the bar wins. Ragdoll more the higher the chaos.
@@ -347,6 +362,8 @@ func _end_set() -> void:
 	UiBus.feed_message.emit("%s: %d reps, form %s" % [GSData.lift(_set_lift)["name"], s["reps"], s["grade"]], Color("7cff4f"))
 	if s["reps"] > 0 and sim.day == day_before:  # passing out flips the day inside end_set
 		_bump_goal("sets")
+		swole.today["sets"] = int(swole.today["sets"]) + 1
+		swole.apply_hungry(sim, s)
 		Audio.play(&"rep_complete")
 	Audio.set_music_intensity(0.0)
 	_weights.erase(_set_lift)
@@ -361,6 +378,7 @@ func _end_set() -> void:
 
 func _on_pr(lift_id: String, kind: String, value: float) -> void:
 	if kind == "weight":
+		swole.today["prs"] = int(swole.today["prs"]) + 1
 		Audio.play(&"personal_record")
 		Audio.play(&"crowd_cheer")
 		UiBus.report_pr(UiBus.local_name, GSData.lift(lift_id)["name"], roundf(value * 2.2046), "LB")
@@ -392,17 +410,20 @@ func _on_day_flipped(day: int, reports: Dictionary) -> void:
 	# Passing out at 2 AM can end the day mid-set: free the player.
 	mg.phase = GSRepMinigame.Phase.IDLE
 	_next_rep_in = -1.0
-	if shop_ui == null and _mirror_layer == null:
+	if shop_ui == null and mirror == null:
 		player.unlock()
 	tutorial.notify("day")
 	player.anim_event(&"sleep")
 	sim.save_to_file(save_path)
 	Shop.save_game(shop_save_path)
-	UiBus.day_flipped.emit(day)
+	if not posedown_enabled:
+		UiBus.day_flipped.emit(day)   # with the posedown on, this waits for the crowning
 	if mates:
 		mates.on_day_flipped()
 	var grown := []
+	swole.last_growth = 0.0
 	for g in report.get("growth", {}).keys():
+		swole.last_growth += float(report["growth"][g]) * 100.0
 		if float(report["growth"][g]) > 0.002:
 			grown.append(g)
 	if report.get("passed_out", false):
@@ -416,6 +437,8 @@ func _on_day_flipped(day: int, reports: Dictionary) -> void:
 		goal.done = false
 	_emit_goals()
 	_on_done_changed(false)
+	if posedown_enabled:
+		_start_posedown(day)   # the night's climax, then the sleep sequence (UiBus.day_flipped)
 
 
 func _on_body_changed(snap: Dictionary, instant := false) -> void:
@@ -443,6 +466,7 @@ func _push_stats() -> void:
 	UiBus.stat_changed.emit("stamina", float(st["endurance"]) * 100.0, 100.0)
 	UiBus.stat_changed.emit("energy", float(st["energy"]), 100.0)
 	var n: Dictionary = st["nutrition"]
+	swole.today["kcal"] = maxf(float(swole.today["kcal"]), float(n["kcal"]))
 	UiBus.stat_changed.emit("hunger", clampf(100.0 * float(n["kcal"]) / maxf(1.0, float(n["kcal_target"])), 0.0, 100.0), 100.0)
 	UiBus.stat_changed.emit("pump", player.body.pump * 100.0, 100.0)
 	var h := float(st["hour"])
@@ -641,41 +665,34 @@ func _start_mirror_session() -> void:
 	if not c["ok"]:
 		UiBus.feed_message.emit(str(c["reason"]), Color("ff8a1f"))
 		return
-	var snap := sim.get_body_snapshot()
-	var m: Dictionary = snap.get("muscle", {})
-	var avg := 0.0
-	for v in m.values():
-		avg += float(v)
-	avg /= maxf(1.0, m.size())
-	var game: Node2D = preload("res://game/mirror_session.gd").new()
-	game.muscle = clampf(avg * 1.4, 0.0, 1.0)
-	game.fat = float(snap.get("body_fat", 0.2))
-	game.oil = player.body.oil
-	_mirror_layer = CanvasLayer.new()
-	_mirror_layer.layer = 6
-	# The minigame is laid out for 1280x720; scale it to the window.
-	_mirror_layer.scale = Vector2.ONE * (get_viewport().get_visible_rect().size.y / 720.0)
-	add_child(_mirror_layer)
-	_mirror_layer.add_child(game)
-	game.finished.connect(_on_mirror_finished)
-	player.input_locked = true
-	hud.visible = false
-	Audio.stop_music(0.5)
+	# The routine (game/mirror_routine.gd) uses your real 3D body, oil and gear,
+	# a front camera, the gym regulars as the crowd, and hides the HUD itself.
+	var spot: Node3D = _target.get("node")
+	mirror = MirrorRoutine.new()
+	mirror.shop_pid = PID
+	mirror.setup(self, spot)
+	mirror.finished.connect(_on_mirror_finished)
+	add_child(mirror)
+	hud.set_prompt("")
 	Audio.play(&"pose_flex")
 
 
+func _close_mirror_for_posedown() -> void:
+	if mirror:
+		mirror.close()
+
+
 func _on_mirror_finished(result: Dictionary) -> void:
-	if _mirror_layer:
-		_mirror_layer.queue_free()
-		_mirror_layer = null
-	hud.visible = true
-	player.input_locked = false
-	Audio.play_music()
+	mirror = null
+	player.unlock()
 	if result.is_empty():
 		UiBus.feed_message.emit("You walked away from the mirror mid-routine. Coward.", Color.WHITE)
 		return
 	sim.do_activity("posing")
 	var grade := str(result.get("grade", "D"))
+	mirror_score_today = maxi(mirror_score_today, int(result.get("score", 0)))
+	if mirror_grade_today == "" or "SABCD".find(grade) < "SABCD".find(mirror_grade_today):
+		mirror_grade_today = grade
 	var pay: int = MIRROR_PAY.get(grade, 5)
 	Shop.earn(PID, pay, "posing tips")
 	player.body.play_pose("double_biceps")
@@ -704,3 +721,36 @@ func _emit_crew() -> void:
 	if mates:
 		crew.append_array(mates.crew_entries())
 	UiBus.crew_changed.emit(crew)
+
+
+# ------------------------------------------------------------------ nightly Swolelord vote
+
+## Everyone's done for the day: line up at the mirror and vote for the Swolelord.
+func _start_posedown(day: int) -> void:
+	if posedown:
+		posedown.close()
+	if mirror:
+		_close_mirror_for_posedown()
+	if shop_ui:
+		_close_shop()
+	var stage := Transform3D(Basis.IDENTITY, Vector3(0, 0, -10.3))
+	var spots := get_tree().get_nodes_in_group("pose_spot")
+	if not spots.is_empty():
+		stage.origin = (spots[0] as Node3D).global_position + Vector3(0, 0, 0.3)
+	_posedown_day = day
+	posedown = Posedown.new()
+	posedown.setup(self, day - 1, stage)
+	posedown.finished.connect(_on_posedown_finished)
+	add_child(posedown)
+	mirror_grade_today = ""
+	mirror_score_today = 0
+	if posedown_instant_headless and DisplayServer.get_name() == "headless":
+		posedown.close()
+
+
+func _on_posedown_finished(_standings: Array) -> void:
+	posedown = null
+	Posedown.place_crown(self, swole)
+	Posedown.build_wall(self, swole)
+	UiBus.day_flipped.emit(_posedown_day)   # now the sleep sequence and new-day banner
+	Shop.save_game(shop_save_path)
