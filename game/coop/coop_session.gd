@@ -58,6 +58,8 @@ func _ready() -> void:
 	CoopNet.action_requested.connect(_on_action)
 	CoopNet.game_event.connect(_on_event)
 	get_tree().node_added.connect(_on_node_added)
+	CoopNet.hosting_started.connect(_on_hosting_started)
+	_setup_steam()
 	if args.has("name"):
 		UiBus.local_name = args["name"]
 	if args.has("host"):
@@ -79,17 +81,50 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ menus
 
+## Steam when it's installed and running (friends join with no router setup),
+## otherwise direct IP. --transport=enet|steam|fakesteam forces one (tests).
+func transport_kind() -> String:
+	if args.has("transport"):
+		return args["transport"]
+	return "steam" if SteamBackend.available() else "enet"
+
+
+func _transport_options() -> Dictionary:
+	var kind := transport_kind()
+	if kind == "fakesteam":
+		return {"transport": "steam", "backend": FakeSteamBackend.new()}
+	return {"transport": kind, "port": PORT}
+
+
 func _on_host_requested(_settings: Dictionary) -> void:
-	CoopNet.local_name = UiBus.local_name
+	_fill_name()
 	lobby_ready.clear()
 	in_game = false
-	var err := CoopNet.host_lobby({"transport": "enet", "port": PORT})
+	UiBus.lobby_code = "..."
+	var err := CoopNet.host_lobby(_transport_options())
 	if err != OK:
 		UiBus.lobby_code = "CAN'T HOST"
 		last_error = "Couldn't open a gym on this computer (is another copy already hosting?)"
 		return
-	# ENet joins by address, so the "gym code" is this computer's address.
-	UiBus.lobby_code = local_address()
+	if transport_kind() == "enet":
+		# ENet joins by address, so the "gym code" is this computer's address.
+		UiBus.lobby_code = local_address()
+
+
+func _on_hosting_started(code: String) -> void:
+	if transport_kind() == "enet":
+		return
+	UiBus.lobby_code = code   # Steam lobby number (friends normally join from the list or an invite)
+	var lobby := get_tree().current_scene
+	var l := lobby.find_child("CodeLabel", true, false) as Label if lobby else null
+	if l:
+		l.text = "STEAM GYM  #%s" % code.right(6)
+
+
+func _fill_name() -> void:
+	if (UiBus.local_name == "You" or UiBus.local_name.strip_edges() == "") and SteamBackend.available():
+		UiBus.local_name = SteamBackend.my_name()
+	CoopNet.local_name = UiBus.local_name
 
 
 ## Accepts "LOCAL", "192.168.1.20" or "192.168.1.20:24680". Anything else
@@ -102,9 +137,46 @@ static func parse_address(code: String) -> String:
 
 
 func _on_join_requested(code: String) -> void:
-	CoopNet.local_name = UiBus.local_name
+	_fill_name()
 	last_error = ""
-	CoopNet.join_lobby(parse_address(code), {"transport": "enet"})
+	var c := code.strip_edges()
+	# Steam lobby numbers are long and all digits; anything else is an address.
+	if c.is_valid_int() and c.length() >= 5 and transport_kind() != "enet":
+		CoopNet.join_lobby(c, _transport_options())
+	else:
+		CoopNet.join_lobby(parse_address(c), {"transport": "enet"})
+
+
+# ------------------------------------------------------------------ Steam
+
+func _setup_steam() -> void:
+	if not SteamBackend.available():
+		if Engine.has_singleton("Steam"):
+			print("Steam: ", SteamBackend.init_error)
+		return
+	print("Steam: ready as ", SteamBackend.my_name())
+	var s := SteamBackend.steam()
+	# A friend's invite accepted (or "Join game" in the friends list) while we're running.
+	if s.has_signal("join_requested"):
+		s.connect("join_requested", func(lobby_id, _friend): join_steam_gym(int(lobby_id)))
+	var from_cmd := SteamBackend.lobby_from_command_line()
+	if from_cmd != 0:
+		join_steam_gym.call_deferred(from_cmd)
+
+
+## Leave whatever we're doing and join a friend's Steam gym.
+func join_steam_gym(lobby_id: int) -> void:
+	if CoopNet.is_online():
+		CoopNet.leave()
+	UiBus.is_host = false
+	_fill_name()
+	UiBus.lobby_code = str(lobby_id)
+	UiBus.go_to("lobby")
+	_on_join_requested(str(lobby_id))
+
+
+func _process(_delta: float) -> void:
+	SteamBackend.run_callbacks()
 
 
 func _on_join_failed(reason: String) -> void:
@@ -156,8 +228,54 @@ func _on_node_added(n: Node) -> void:
 		_hook_lobby.call_deferred(n)
 	elif n.scene_file_path == UiBus.SCENES["main_menu"]:
 		_show_menu_error.call_deferred(n)
+		_prefill_name.call_deferred(n)
+	elif n.name == "JoinPopup":
+		_add_friend_gyms.call_deferred(n)
 	elif n.scene_file_path == GYM_SCENE:
 		_prepare_gym(n)
+
+
+func _prefill_name(menu: Node) -> void:
+	var e := menu.find_child("NameEdit", true, false) as LineEdit if is_instance_valid(menu) else null
+	if e and e.text.strip_edges() == "" and SteamBackend.available():
+		e.text = SteamBackend.my_name()
+
+
+## Steam: show a button per friend who is hosting a gym right now.
+func _add_friend_gyms(popup: Node) -> void:
+	if not is_instance_valid(popup) or not SteamBackend.available():
+		return
+	var code := popup.find_child("CodeEdit", true, false) as LineEdit
+	if code == null:
+		return
+	var box := code.get_parent()
+	var gyms := SteamBackend.friend_gyms()
+	var title := Label.new()
+	title.text = "Friends lifting right now:" if not gyms.is_empty() else "No Steam friends are hosting yet.\nThey can also invite you from Steam."
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	box.move_child(title, code.get_index())
+	for g in gyms:
+		var b := Button.new()
+		b.text = "JOIN %s'S GYM" % str(g["name"]).to_upper()
+		b.pressed.connect(func():
+			var menu := get_tree().current_scene
+			var ne := menu.find_child("NameEdit", true, false) as LineEdit if menu else null
+			if ne and ne.text.strip_edges() != "":
+				UiBus.local_name = ne.text.strip_edges()
+			join_steam_gym(int(g["lobby_id"])))
+		box.add_child(b)
+		box.move_child(b, code.get_index())
+
+
+## Lobby seats' INVITE buttons open the Steam invite window.
+func _hook_invite_buttons(lobby: Node) -> void:
+	if not is_instance_valid(lobby) or transport_kind() != "steam":
+		return
+	for b in lobby.find_children("*", "Button", true, false):
+		if b.text == "INVITE" and not b.has_meta("steam_hooked"):
+			b.set_meta("steam_hooked", true)
+			b.pressed.connect(func(): SteamBackend.open_invite_overlay(int(CoopNet.get_join_code())))
 
 
 func _prepare_gym(game: Node) -> void:
@@ -186,6 +304,7 @@ func _hook_lobby(lobby: Node) -> void:
 	var rb := lobby.find_child("ReadyButton", true, false) as Button
 	if rb:
 		rb.toggled.connect(func(on): CoopNet.request_action(&"lobby_ready", {"ready": on}))
+	_hook_invite_buttons.call_deferred(lobby)
 	if CoopNet.is_host():
 		_host_push_lobby()
 	elif not CoopNet.is_online():
@@ -233,6 +352,7 @@ func _on_event(event: StringName, data: Dictionary) -> void:
 					e["is_local"] = int(p["peer"]) == me
 					list.append(e)
 				lobby.call("set_players", list)
+				_hook_invite_buttons.call_deferred(lobby)
 		&"start_game":
 			_go_to_gym()
 		&"chaos":

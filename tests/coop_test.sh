@@ -11,12 +11,16 @@ DIR="$(cd "$(dirname "$0")/.." && pwd)"
 LOG="$(mktemp -d)"
 "$GODOT" --headless --path "$DIR" --import >/dev/null 2>&1
 T=$(( $(date +%s) + 19 ))   # everyone prints their REPORT at this moment
-run() { "$GODOT" --headless --path "$DIR" res://game/coop/start.tscn -- --bot --fresh --report_at=$T ${POSEDOWN:+--posedown} "$@"; }
+# TRANSPORT=fakesteam runs the same test over the Steam code path (Steam
+# replaced by a stand-in on this computer, since tests can't log in to Steam).
+JOIN=LOCAL; EXTRA=""
+if [ "${TRANSPORT:-}" = fakesteam ]; then JOIN=25700; EXTRA="--transport=fakesteam"; fi
+run() { "$GODOT" --headless --path "$DIR" res://game/coop/start.tscn -- --bot --fresh --report_at=$T ${POSEDOWN:+--posedown} $EXTRA "$@"; }
 run --host --name=Host --save=cooptest_host --autoquit=22 >"$LOG/host.log" 2>&1 &
 sleep 2
-for i in 1 2 3; do run --join=LOCAL --name=Bot$i --save=cooptest_bot$i --autoquit=19 >"$LOG/bot$i.log" 2>&1 & sleep 0.4; done
+for i in 1 2 3; do run --join=$JOIN --name=Bot$i --save=cooptest_bot$i --autoquit=19 >"$LOG/bot$i.log" 2>&1 & sleep 0.4; done
 sleep 3
-"$GODOT" --headless --path "$DIR" res://game/coop/start.tscn -- --join=LOCAL --name=Fifth --autoquit=4 >"$LOG/fifth.log" 2>&1 &
+"$GODOT" --headless --path "$DIR" res://game/coop/start.tscn -- --join=$JOIN $EXTRA --name=Fifth --autoquit=4 >"$LOG/fifth.log" 2>&1 &
 wait
 echo "== logs in $LOG"
 grep -h -E "REPORT|JOIN_FAILED|SCRIPT ERROR|BOT_BUY|DAY_FLIP|POSEDOWN" "$LOG"/*.log

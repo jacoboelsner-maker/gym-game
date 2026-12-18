@@ -33,6 +33,8 @@ var day_flips_seen := 0
 
 ## Called at the end of gym_game.gd _ready(). Does nothing when playing solo.
 static func attach_if_online(gym: Node3D) -> void:
+	# Always have the session helper around, so Steam invites work from solo too.
+	CoopSession.get_or_create(gym.get_tree())
 	if not CoopNet.is_online():
 		return
 	var g := CoopGame.new()
