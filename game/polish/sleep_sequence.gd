@@ -53,7 +53,8 @@ func _input(event: InputEvent) -> void:
 
 
 func play(day: int) -> void:
-	if running:
+	# Headless runs (smoke test, robot playtest) skip the show: it only blocks input.
+	if running or DisplayServer.get_name() == "headless":
 		return
 	running = true
 	_skip = false
