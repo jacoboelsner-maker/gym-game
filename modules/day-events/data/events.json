@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "notes": [
+    "Random daily events. One event per day is picked at random, weighted by 'weight'. Add a new one by copying any block below.",
+    "id: unique, lowercase. name: banner title. where: gym or neighborhood (just flavour for now).",
+    "min_day: earliest day it can happen. when: 'morning' (fires when you wake up) or 'random' (fires once the clock passes a random hour between at_min and at_max).",
+    "intro: one line is picked at random and shown on the banner and in the feed.",
+    "effects (all optional): energy, mood, money, time (hours lost), pump, jiggle, bloat, eat (food + servings), spawn_props (item + count, a Blender equipment name), npc_chaos (amount: the gym regulars react like something crashed), lights (factor 0..1 + hours), music_off (hours), sound (an Audio event id), feed (extra line).",
+    "goal (optional): a bonus sticky note for today. kind is one of sets, reps, chicken, food, pose, pr, volume, lift_sets (+ lift), lift_weight (+ lift, + rel = share of your max, or kg), early_bed. reward: money when done. done_text: shown when you finish it.",
+    "All numbers are guesses. Tune in playtests."
+  ],
+  "quiet_day_chance": 0.1,
+  "first_day_event": "garage_cat",
+  "events": [
+    {
+      "id": "garage_cat", "name": "A CAT MOVED IN", "where": "gym", "weight": 2, "min_day": 1, "when": "morning",
+      "intro": ["A stray cat is asleep on the bench. It does not care about your program.", "There is a cat in the squat rack. It has claimed it. It is your coach now."],
+      "effects": [{"type": "mood", "amount": 10}],
+      "goal": {"kind": "sets", "target": 2, "text": "Impress the cat: do 2 sets", "reward": 20, "done_text": "The cat blinked slowly at you. That's basically a standing ovation."}
+    },
+    {
+      "id": "plate_avalanche", "name": "PLATE AVALANCHE", "where": "gym", "weight": 3, "min_day": 2, "when": "random", "at_min": 9, "at_max": 19,
+      "intro": ["The plate tree gave up on life. Plates EVERYWHERE.", "Someone (you) loaded the plate rack on one side only. It tipped. Godspeed."],
+      "effects": [{"type": "spawn_props", "item": "Plate_10kg", "count": 6}, {"type": "spawn_props", "item": "Plate_5kg", "count": 4}, {"type": "sound", "id": "clang_heavy"}, {"type": "npc_chaos", "amount": 1.5}, {"type": "energy", "amount": -4}],
+      "goal": {"kind": "sets", "target": 3, "text": "Lift through the rubble: 3 sets", "reward": 40, "done_text": "You trained in a minefield of iron. Respect."}
+    },
+    {
+      "id": "protein_mixup", "name": "SHIPMENT MIX-UP", "where": "neighborhood", "weight": 3, "min_day": 2, "when": "morning",
+      "intro": ["Your protein order arrived. It's 40 kg of birthday-cake frosting. The courier won't make eye contact.", "The 'bulk protein' box was 300 tiny rubber ducks. Wrong 'bulk'."],
+      "effects": [{"type": "eat", "food": "burger", "servings": 1}, {"type": "feed", "text": "You ate the evidence. Calories counted."}],
+      "goal": {"kind": "chicken", "target": 4, "text": "Fix your macros: 4 chicken breasts", "reward": 30, "done_text": "Macros restored. The chicken wins again."}
+    },
+    {
+      "id": "rival_lifter", "name": "A RIVAL APPEARS", "where": "gym", "weight": 3, "min_day": 3, "when": "random", "at_min": 10, "at_max": 18,
+      "intro": ["A guy named Brock jogs past the garage, sees your bench and laughs. LAUGHS.", "Your neighbour's nephew Tyler says he 'benches more than your whole family'. Settle this."],
+      "effects": [{"type": "sound", "id": "whoosh"}, {"type": "mood", "amount": -5}],
+      "goal": {"kind": "lift_weight", "lift": "bench", "rel": 0.8, "text": "Shut Brock up: bench {kg} kg", "reward": 60, "done_text": "Brock saw that. Brock has left the neighbourhood."}
+    },
+    {
+      "id": "power_outage", "name": "POWER OUTAGE", "where": "neighborhood", "weight": 2, "min_day": 3, "when": "random", "at_min": 15, "at_max": 21,
+      "intro": ["The whole street just went dark. Lifting by phone flashlight now.", "Power's out. Someone plugged a protein blender, a sauna and a fog machine into one socket. It was you."],
+      "effects": [{"type": "lights", "factor": 0.18, "hours": 3}, {"type": "music_off", "hours": 3}, {"type": "sound", "id": "thud"}],
+      "goal": {"kind": "sets", "target": 2, "text": "Train in the dark: 2 sets", "reward": 35, "done_text": "Dark gym, bright future. Power's back soon."}
+    },
+    {
+      "id": "pose_off_dare", "name": "POSE-OFF DARE", "where": "gym", "weight": 3, "min_day": 2, "when": "random", "at_min": 9, "at_max": 20,
+      "intro": ["Your mate Gaz texts: 'bet you can't hit a front double bi without crying'. Prove him wrong.", "A group chat challenge: best mirror flex by midnight wins bragging rights forever."],
+      "effects": [{"type": "sound", "id": "ding"}],
+      "goal": {"kind": "pose", "target": 2, "text": "Win the dare: flex at the mirror twice", "reward": 30, "done_text": "Gaz has gone quiet. You won the internet (four people)."}
+    },
+    {
+      "id": "leaf_blower", "name": "6 AM LEAF BLOWER", "where": "neighborhood", "weight": 2, "min_day": 2, "when": "morning",
+      "intro": ["Your neighbour started a leaf blower at sunrise. There are no leaves. It is winter.", "Leaf blower. 6 AM. Again. You are awake and furious, which is basically pre-workout."],
+      "effects": [{"type": "energy", "amount": -10}, {"type": "pump", "amount": 0.2}],
+      "goal": {"kind": "reps", "target": 20, "text": "Rage reps: 20 reps total", "reward": 25, "done_text": "All that anger turned into reps. Therapy is expensive anyway."}
+    },
+    {
+      "id": "found_cash", "name": "LUCKY DAY", "where": "neighborhood", "weight": 2, "min_day": 2, "when": "morning",
+      "intro": ["You found $20 in old gym shorts. Also a fossilised protein bar. Kept both.", "The vending machine down the road gave you two energy drinks and your coins back."],
+      "effects": [{"type": "money", "amount": 20}, {"type": "sound", "id": "cash"}, {"type": "mood", "amount": 8}]
+    },
+    {
+      "id": "pants_rip", "name": "WARDROBE MALFUNCTION", "where": "gym", "weight": 2, "min_day": 4, "when": "random", "at_min": 9, "at_max": 20,
+      "intro": ["You bent over to pick up a plate and your shorts said goodbye. The whole street heard it.", "RRRIP. Those were your lucky shorts. Legs are too big now. That's a compliment."],
+      "effects": [{"type": "sound", "id": "pants_rip"}, {"type": "jiggle", "amount": 1.5}, {"type": "mood", "amount": -3}],
+      "goal": {"kind": "lift_sets", "lift": "squat", "target": 2, "text": "Make it worth it: 2 squat sets", "reward": 35, "done_text": "Ripped shorts, ripped legs. Fair trade."}
+    },
+    {
+      "id": "mystery_supplement", "name": "MYSTERY POWDER", "where": "gym", "weight": 2, "min_day": 3, "when": "morning",
+      "intro": ["There's an unlabelled tub of powder on your doorstep. It smells like blue. You drink it.", "Free sample of 'ULTRA RIPPED PRE' from the corner shop. Your ears are tingling."],
+      "effects": [{"type": "energy", "amount": 15}, {"type": "pump", "amount": 0.35}, {"type": "sound", "id": "drink_gulp"}],
+      "goal": {"kind": "sets", "target": 5, "text": "Use the buzz: 5 sets today", "reward": 45, "done_text": "You did 5 sets and can now hear colours."}
+    },
+    {
+      "id": "kid_audience", "name": "TINY FANS", "where": "neighborhood", "weight": 2, "min_day": 2, "when": "random", "at_min": 14, "at_max": 18,
+      "intro": ["Three kids on bikes are watching you lift through the garage door. One is filming.", "School's out. A small crowd of children is chanting 'DO A FLIP'. You will not do a flip."],
+      "effects": [{"type": "sound", "id": "cheer"}, {"type": "mood", "amount": 6}],
+      "goal": {"kind": "pr", "target": 1, "text": "Give the fans a show: hit any PR", "reward": 50, "done_text": "The kids went home and told everyone you're a superhero."}
+    },
+    {
+      "id": "chicken_sale", "name": "CHICKEN SALE", "where": "neighborhood", "weight": 2, "min_day": 2, "when": "morning",
+      "intro": ["The supermarket has chicken breast at 70% off. You bought 'some'. The freezer door won't close.", "BOGO chicken! Buy one, get one, buy one, get one, buy one..."],
+      "effects": [{"type": "money", "amount": 10}, {"type": "sound", "id": "cash"}],
+      "goal": {"kind": "chicken", "target": 5, "text": "Eat the sale: 5 chicken breasts", "reward": 30, "done_text": "You are now 15% chicken by weight."}
+    },
+    {
+      "id": "heatwave", "name": "HEATWAVE", "where": "neighborhood", "weight": 2, "min_day": 3, "when": "morning",
+      "intro": ["It's 40 degrees in the garage. The barbell is hot enough to cook chicken on. Don't.", "Heatwave. The rubber mats are melting. Your pump is incredible though."],
+      "effects": [{"type": "energy", "amount": -6}, {"type": "pump", "amount": 0.25}],
+      "goal": {"kind": "food", "target": 3, "text": "Stay fed in the heat: eat 3 times", "reward": 20, "done_text": "Hydrated, fed, glistening. Mostly sweat."}
+    },
+    {
+      "id": "old_timer", "name": "OLD TIMER VISIT", "where": "gym", "weight": 2, "min_day": 4, "when": "random", "at_min": 8, "at_max": 12,
+      "intro": ["An old man in a 1970s tank top walks in, deadlifts your car, says 'form check' and leaves.", "Old Frank from number 12 stops by: 'In my day we squatted cows.' He's 81."],
+      "effects": [{"type": "mood", "amount": 4}],
+      "goal": {"kind": "lift_sets", "lift": "deadlift", "target": 2, "text": "Frank's homework: 2 deadlift sets", "reward": 35, "done_text": "Frank nods from across the street. You've been blessed."}
+    },
+    {
+      "id": "gym_crush", "name": "SOMEONE'S WATCHING", "where": "neighborhood", "weight": 2, "min_day": 3, "when": "random", "at_min": 10, "at_max": 19,
+      "intro": ["The cute jogger slowed down outside your garage. Act natural. Do not flex. (Flex.)", "Your crush from down the road waved. You waved back with a 20 kg dumbbell. Smooth."],
+      "effects": [{"type": "pump", "amount": 0.15}, {"type": "mood", "amount": 5}],
+      "goal": {"kind": "volume", "target": 1500, "text": "Look busy: move 1,500 kg total", "reward": 40, "done_text": "They definitely noticed. (They did not notice.)"}
+    },
+    {
+      "id": "food_truck", "name": "FOOD TRUCK", "where": "neighborhood", "weight": 2, "min_day": 2, "when": "random", "at_min": 11, "at_max": 14,
+      "intro": ["A burger truck parked right outside. The smell is a war crime.", "An ice-cream truck is playing its song outside. It's playing it at you."],
+      "effects": [{"type": "eat", "food": "burger", "servings": 1}, {"type": "feed", "text": "You 'just looked'. You ate a burger. Dirty bulk accepted."}],
+      "goal": {"kind": "sets", "target": 3, "text": "Burn it off: 3 sets", "reward": 25, "done_text": "Burger converted into gains. Science."}
+    },
+    {
+      "id": "influencer", "name": "INFLUENCER COLLAB", "where": "gym", "weight": 1, "min_day": 6, "when": "random", "at_min": 12, "at_max": 18,
+      "intro": ["A fitness influencer wants to film in your garage. He has 900 followers and a ring light.", "Some guy called 'ShredLord_Max' wants a 'raw garage gym collab'. He brought his own lighting."],
+      "effects": [{"type": "sound", "id": "sparkle"}],
+      "goal": {"kind": "pose", "target": 1, "text": "Be content: flex for the camera", "reward": 70, "done_text": "The video got 14 views. 12 were his mum. You got paid in 'exposure' and $70."}
+    },
+    {
+      "id": "spotter_ghost", "name": "THE GHOST SPOTTER", "where": "gym", "weight": 1, "min_day": 5, "when": "random", "at_min": 20, "at_max": 23,
+      "intro": ["It's late. You swear something helped you lock out that last rep. The garage is empty.", "The bar felt lighter for no reason. A cold voice whispered 'all you, bro'."],
+      "effects": [{"type": "sound", "id": "whoosh"}, {"type": "lights", "factor": 0.5, "hours": 1}],
+      "goal": {"kind": "sets", "target": 2, "text": "Train with the ghost: 2 late sets", "reward": 40, "done_text": "The ghost spotter is proud. Probably."}
+    },
+    {
+      "id": "rain_leak", "name": "ROOF LEAK", "where": "gym", "weight": 2, "min_day": 3, "when": "random", "at_min": 8, "at_max": 20,
+      "intro": ["The garage roof is leaking right over the bench. Drip. Drip. Drip. Mental toughness training.", "It's raining inside the gym. Bucket deployed. Morale holding."],
+      "effects": [{"type": "time", "hours": 0.5}, {"type": "feed", "text": "Lost 30 minutes finding a bucket."}],
+      "goal": {"kind": "reps", "target": 25, "text": "Out-rep the drips: 25 reps", "reward": 25, "done_text": "25 reps, 400 drips. You won."}
+    },
+    {
+      "id": "garage_sale", "name": "GARAGE SALE", "where": "neighborhood", "weight": 2, "min_day": 4, "when": "morning",
+      "intro": ["Next door is selling their 'ab blaster 3000'. You sold them your old yoga mat for $15.", "You sold some old junk at a neighbour's garage sale. A child paid you in coins and a sticker."],
+      "effects": [{"type": "money", "amount": 15}, {"type": "sound", "id": "cash"}, {"type": "time", "hours": 1}]
+    },
+    {
+      "id": "early_night_challenge", "name": "SLEEP IS ANABOLIC", "where": "neighborhood", "weight": 2, "min_day": 3, "when": "morning",
+      "intro": ["Your mum called. She read that sleep builds muscle. She wants you in bed early. She will check.", "A podcast bro told you sleep is the best steroid. Today you are listening."],
+      "effects": [],
+      "goal": {"kind": "early_bed", "target": 1, "text": "Go to bed before 11 PM", "reward": 30, "done_text": "In bed early like a responsible giant baby."}
+    }
+  ]
+}
