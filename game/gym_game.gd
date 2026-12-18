@@ -319,6 +319,11 @@ func _start_set(station: String, use_point: Node3D) -> void:
 	var d := station_node.global_position - use_point.global_position
 	var face := atan2(d.x, d.z) if d.length() > 0.05 else use_point.global_rotation.y
 	player.lock_to(use_point.global_position, face)
+	if station == "squat":
+		# The rack's posts box the lifter in, so a camera left behind them ends
+		# up inside the cage. Point it straight out of the rack's open front.
+		var out := station_node.global_basis.z
+		player.set_camera_yaw(atan2(-out.x, -out.z))
 	player.anim_event(&"set_start", station)
 	meter.title = "%s  %.1f kg" % [GSData.lift(info.lift)["name"], w]
 	hud.set_prompt("")
