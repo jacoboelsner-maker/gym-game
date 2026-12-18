@@ -40,7 +40,7 @@ var sim: GymSim
 var hud: Control
 var meter: RepMeter
 var tutorial: GymTutorial
-var mg := GSRepMinigame.new()
+var mg: GSRepMinigame = TapLift.new()   # controller-style rep (game/lifting/tap_lift.gd)
 var day_flow := GSDayFlow.new()
 var life: DayLife                # random daily events, weekly goals, plate clubs (modules/day-events)
 
@@ -102,6 +102,7 @@ func _ready() -> void:
 	ui.add_child(hud)
 	meter = RepMeter.new()
 	meter.game = mg
+	meter.player = player
 	ui.add_child(meter)
 	tutorial = GymTutorial.new()
 	ui.add_child(tutorial)
@@ -196,11 +197,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	var k: int = event.keycode
 	if player.is_ragdoll:
 		return
-	if k == KEY_SPACE and sim.is_set_active():
-		if event.pressed:
-			mg.press()
-		else:
-			mg.release()
+	if sim.is_set_active() and k in [KEY_SPACE, KEY_Q, KEY_E]:
+		# SPACE / pad A mashes and holds; Q E / pad LB RB alternate on curls and rows.
+		if k == KEY_SPACE:
+			if event.pressed:
+				mg.press()
+			else:
+				mg.release()
+		elif event.pressed:
+			(mg as TapLift).press_side(0 if k == KEY_Q else 1)
 		get_viewport().set_input_as_handled()
 		return
 	if not event.pressed:
@@ -296,6 +301,7 @@ func _start_set(station: String, use_point: Node3D) -> void:
 
 func _begin_rep() -> void:
 	var p := sim.next_rep_params()
+	(mg as TapLift).style = TapLift.style_for(_set_lift)
 	mg.start(p["difficulty"], p["technique"])
 
 
@@ -312,7 +318,11 @@ func _on_rep_finished(result: Dictionary) -> void:
 		Looks.grunt(hard, player.global_position)   # creator voice pick
 		NpcEvents.report_noise(player.global_position, 1.0 if hard else 0.4, player)
 		Audio.set_music_intensity(clampf(float(result.get("difficulty", 0.0)) * 1.2, 0.0, 1.0))
+		if (mg as TapLift).gassed:
+			UiBus.feed_message.emit((mg as TapLift).fail_line(), Color("ffd23f"))
 	else:
+		UiBus.feed_message.emit(TapLift.FAIL_LINES.pick_random(), Color("ff9aa8"))
+		Pad.rumble(0.8, 1.0, 0.6)
 		player.body.kick_jiggle(Vector3(0, -2.0, 0.5))
 		player.body.redness = 1.0
 		Audio.play(&"plate_drop", player.global_position)
