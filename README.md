@@ -2,7 +2,38 @@
 
 A comedic 4-player co-op gym sim made in Godot 4 (free game engine).
 
-## How to play the current build (no coding needed)
+## How to play on Windows (easiest, nothing to install)
+
+Every time a pull request is merged into `main`, GitHub builds a fresh
+Windows version of the game by itself (takes about 3 to 5 minutes).
+
+1. Open the **[latest Windows build](https://github.com/jacoboelsner-maker/gym-game/releases/latest)**
+   page (it's also under **Releases** on the right side of the repo's main page).
+2. Under **Assets**, click **GymGame-Windows.zip** to download it.
+3. Right-click the downloaded zip, choose **Extract All**, then **Extract**.
+   (Don't run the game from inside the zip.)
+4. Double-click **GymGame.exe** in the extracted folder.
+5. Windows will probably show a blue box saying **"Windows protected your PC"**.
+   That's because the game isn't signed with a paid certificate, not because
+   anything is wrong. Click **More info**, then **Run anyway**. You only have
+   to do this once per new build.
+
+Your save is kept outside the game folder (in
+`%APPDATA%\Godot\app_userdata\Gym Game`), so downloading a newer build
+keeps your progress. To update, just download the new zip and repeat.
+
+**Sharing with friends:** this repo is private, so the download link only
+works for people who can see the repo. Either send friends the zip yourself
+(Google Drive, Discord, a USB stick), or add them on GitHub: repo
+**Settings** > **Collaborators** > **Add people** (they need a free GitHub
+account).
+
+**If a build ever doesn't show up:** open the repo's **Actions** tab and
+click **Windows build**. A red X means that build failed; the newest
+working build stays on the Releases page. You can also start a build by hand
+there with the **Run workflow** button.
+
+## How to play from the source (needs Godot)
 
 1. **Download Godot 4.8** (free) from https://godotengine.org/download.
    Pick the normal "Godot Engine" download, not the ".NET" one.
@@ -33,9 +64,25 @@ A comedic 4-player co-op gym sim made in Godot 4 (free game engine).
 | R | Rack the bar (end the set) |
 | N | I'm done for today (sleep, muscles grow overnight) |
 | F2 | Swap to the Blender-made character (preview: no animations yet) |
-| Esc | Let go of the mouse |
+| F1 | Controls card (on day 1 it swaps with the first-day tips) |
+| Esc | Pause menu (volume sliders, save & quit) and let go of the mouse |
 
 Your progress saves on its own after every set and every night.
+
+### Every night: who is the SWOLELORD?
+
+When everyone presses N, the crew (plus gym regulars who've been training too) lines up at the mirror
+under spotlights. Each poser gets a stat card (PRs, sets, calories, overnight gains), everyone votes for
+who looks the most jacked (Left/Right and Enter, never yourself), the judges give their reasons, and
+the winner gets the crown. The Swolelord wears it all next day, gets $100 and +10% posing. Last place
+wakes up Hungry (+15% gains). Every 7 days the week's top Swolelord goes on the Wall of Swole.
+
+![the vote](docs/screenshots/7_swolelord_vote.png)
+![the crowning](docs/screenshots/8_swolelord_crown.png)
+
+On day 1, tips at the top of the screen walk you through it one step at a time (F1 swaps them for the full controls card).
+
+![first-day tips](docs/screenshots/7_tutorial.png)
 
 ## Folder layout
 
@@ -50,7 +97,11 @@ Your progress saves on its own after every set and every night.
 ## For developers
 
 - Engine: Godot 4.8, Jolt physics, Forward+ renderer.
+- Polish layer (camera feel, lighting, juice, start screen, sleep sequence, pause): `game/polish/`, hooked in with one line in `gym_game.gd`. Screenshots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/polish_shots.tscn -- <dir>`
 - Smoke test: `godot --headless --path . res://tests/smoke_test.tscn`
+- Swolelord vote rules: `godot --headless --path . -s res://tests/swolelord_test.gd`
+- Long playtest (30 scripted days of lifting, eating, posing, work, shop, save/reload, all-nighters): `godot --headless --path . res://tests/playtest.tscn -- --days=30`. Also look for `SCRIPT ERROR` lines in its output.
+- Windows build: `.github/workflows/windows-build.yml` runs on every push to `main` and replaces the `windows-latest` release. Local: `godot --headless --path . --export-release Windows builds/windows/GymGame.exe` (needs the 4.8 export templates). Preset is in `export_presets.cfg` (single .exe with the game data embedded; docs/ and tests/ left out).
 - Screenshots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/screenshots.tscn -- docs/screenshots`
 - The playable scene is `game/gym_game.tscn`; `game/gym_game.gd` is the glue between modules.
 - Never push straight to `main`; open a pull request.

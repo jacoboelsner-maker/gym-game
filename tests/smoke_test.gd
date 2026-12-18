@@ -27,6 +27,7 @@ func _ready() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.save_path.get_basename() + "_swolelord.json"))
 	game.shop_save_path = "user://smoke_test_shop.json"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.shop_save_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://smoke_test_save_events.json"))
 	get_tree().root.add_child(game)
 	for i in 10:
 		await get_tree().process_frame
@@ -141,9 +142,16 @@ func _ready() -> void:
 	check(r["ok"], "bought a headband (%s)" % r.get("reason", ""))
 	game._close_shop()
 	check(game.shop_ui == null and not player.input_locked, "shop closes")
+	# Day events + weekly goals + plate clubs (modules/day-events).
+	check(game.life != null and game.life.fired, "day 1 event fired (%s)" % game.life.today.get("id", "none"))
+	check(game.life.board_goals().size() >= 3, "goals board has bonus, weekly and plate club notes")
+	game.life.force_event("plate_avalanche")
+	check(get_tree().get_nodes_in_group("event_prop").size() >= 8, "plate avalanche dropped plates")
 	var day: int = game.sim.day
+	game.posedown_instant_headless = false   # play the whole show below
 	UiBus.day_done_requested.emit(true)
 	check(game.sim.day == day + 1, "done for the day flips to day %d" % (day + 1))
+	check(game.life.today_day == day + 1, "a new day's event was rolled")
 	# Nightly Swolelord vote starts on the day flip.
 	var pd = game.posedown
 	check(pd != null and pd.vote.contestants.size() == 4, "Swolelord posedown starts with 4 posers")
