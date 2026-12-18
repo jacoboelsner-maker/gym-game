@@ -39,6 +39,7 @@ func _ready() -> void:
 	v.add_child(_button("SETTINGS", UiTheme.PINK, _open_settings.bind("video")))
 	v.add_child(_button("FLATBURRITO CUSTOM KEYBINDS", UiTheme.ORANGE, _open_settings.bind("keybinds")))
 	if CoopNet.is_online():
+		CoopVoice.add_pause_rows(self, v)   # voice chat: friends volume, mic mode, mute
 		v.add_child(_button("SAVE & LEAVE THE GYM", UiTheme.CYAN, _leave_coop))
 	elif polish.get_tree().current_scene == polish.game:
 		v.add_child(_button("SAVE & BACK TO TITLE", UiTheme.CYAN, _to_title))

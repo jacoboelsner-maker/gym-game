@@ -48,6 +48,12 @@ jobs:
           rm templates.tpz
           ls -la "$tdir"
 
+      - name: Add Steam support (GodotSteam add-on)
+        # Lets friends join through Steam invites. If the download fails the
+        # build still goes ahead; co-op then uses "type the host's address".
+        continue-on-error: true
+        run: bash tools/get_godotsteam.sh
+
       - name: Prepare the project (first-time import)
         # Godot 4.8 sometimes crashes during a headless first import
         # ("double free or corruption"). It picks up where it left off, so
@@ -70,6 +76,10 @@ jobs:
           mkdir -p builds/windows
           timeout 900 "$GODOT" --headless --path . --export-release "Windows" builds/windows/GymGame.exe
           test -s builds/windows/GymGame.exe
+          # Steam's free test app id, so Steam invites work before the game
+          # has its own Steam page. Swap for the real id after Steam signup.
+          echo 480 > builds/windows/steam_appid.txt
+          ls -la builds/windows
 
       - name: Zip it up
         run: |
@@ -83,11 +93,17 @@ jobs:
           3. If Windows says "Windows protected your PC", click "More info",
              then "Run anyway". It shows because the game isn't signed.
 
+          Playing with friends over Steam: have Steam open and logged in,
+          then PLAY WITH FRIENDS > HOST. Friends see "JOIN <NAME>'S GYM"
+          in their join list, or you press INVITE in the lobby.
+          (Steam shows the game as "Spacewar" for now; that's Steam's free
+          test app id until the game has its own Steam page.)
+
           Your save lives in %APPDATA%\Godot\app_userdata\Gym Game
           so downloading a newer build keeps your progress.
           TXT
           cd builds/windows
-          zip -9 -q ../GymGame-Windows.zip GymGame.exe HOW-TO-PLAY.txt
+          zip -9 -q ../GymGame-Windows.zip ./*
           ls -la ..
 
       - name: Publish on the Releases page
