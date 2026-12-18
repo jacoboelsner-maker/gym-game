@@ -38,6 +38,7 @@ func _ready() -> void:
 
 	# --- normal days: lift at every station, eat, pose, press N -------------------
 	var log_rows := []
+	var bw_start: float = game.sim.bodyweight_kg()
 	for d in days:
 		var start_day: int = game.sim.day
 		var sets := 0
@@ -45,22 +46,25 @@ func _ready() -> void:
 			for i in 2:
 				if await _do_set(st, 0.7):
 					sets += 1
-		for i in 4:
-			await _eat()
+		# A normal day's eating from the fridge (~2,500 kcal, about an hour of the clock):
+		# chicken x3 plus breakfast, lunch, dinner and a snack.
+		for food in ["oats_pb", "boiled_chicken", "chicken_rice_box", "boiled_chicken", "pb_sandwich", "boiled_chicken", "eggs_6"]:
+			await _eat(food)
 		await _pose()
 		check(not player.input_locked, "day %d: player can walk after the mirror" % start_day)
 		if start_day % 2 == 0:
 			var m: int = Shop.get_money(game.PID)
 			await _key(KEY_J)
 			check(Shop.get_money(game.PID) > m or game.sim.hours_left_today() < 4.0, "day %d: J pays for a shift" % start_day)
-		if Shop.get_money(game.PID) >= 60 and game.sim.hours_left_today() > 2.0:
+		if start_day % 5 == 0 and game.sim.hours_left_today() > 2.0:
 			await _key(KEY_B)
 			check(game.shop_ui != null, "day %d: B opens the shop" % start_day)
 			var kcal: float = game.sim.kcal_today
-			var r: Dictionary = Shop.buy(game.PID, "mass_gainer")
+			var r: Dictionary = Shop.buy(game.PID, "protein_powder")
 			if r["ok"]:
-				Shop.use_item(game.PID, "mass_gainer")
-				check(game.sim.kcal_today > kcal, "day %d: a bought mass gainer counts as food" % start_day)
+				var prot: float = game.sim.protein_today
+				Shop.use_item(game.PID, "protein_powder")
+				check(game.sim.protein_today > prot, "day %d: protein powder adds protein" % start_day)
 			await _key(KEY_B)
 			check(game.shop_ui == null and not player.input_locked, "day %d: B closes the shop" % start_day)
 		await _key(KEY_N)
@@ -76,14 +80,21 @@ func _ready() -> void:
 			check(is_finite(float(s[k])) and float(s[k]) >= 0.0, "day %d: %s is sane (%s)" % [start_day, k, s[k]])
 	for r in log_rows:
 		print(r)
+	check(game.sim.bodyweight_kg() >= bw_start - 1.0, "normal eating holds weight (%.1f -> %.1f kg)" % [bw_start, game.sim.bodyweight_kg()])
+	print("body fat after %d days of normal eating: %.1f%%" % [days, game.sim.body_fat_pct])
 	pass_("%d normal days played" % days)
 
 	# --- save / load round trip --------------------------------------------------
+	# Random daily events can nudge mood/energy between autosaves; compare what was saved.
+	game.sim.save_to_file(SAVE)
 	var before: Dictionary = game.sim.to_dict()
 	await _reboot()
 	var after: Dictionary = game.sim.to_dict()
 	for k in before.keys():
-		check(JSON.stringify(before[k]) == JSON.stringify(after[k]), "save/load keeps '%s'" % k)  # 15 digits
+		var same := _same(before[k], after[k])
+		check(same, "save/load keeps '%s'" % k)
+		if not same:
+			_print_diff(k, before[k], after[k])
 	check(game.get("tutorial") == null or not game.tutorial.active, "tutorial doesn't come back after day 1")
 	pass_("save/load round trip")
 
@@ -105,10 +116,26 @@ func _ready() -> void:
 	pass_("all-nighter")
 
 	# --- a set that runs past 2 AM (used to crash: endless loop in the sim) --------
+	# Start the set first, then jump the clock, so injuries, low energy or a random
+	# daily event can't stop the set from starting at all.
+	if game.sim.done_for_day:
+		await _key(KEY_N)
+	for m in game.sim.muscles.values():
+		m["injury_days"] = 0
+	game.sim.energy = 90.0
+	_go_to("bench")
+	await _frames(3)
+	await _key(KEY_E)
+	check(game.sim.is_set_active(), "late set starts")
 	start_day = game.sim.day
 	game.sim.hour = 25.7
-	game.sim.energy = 90.0
-	await _do_set("bench", 0.7)
+	var rng2 := RandomNumberGenerator.new()
+	var p2: Dictionary = game.sim.next_rep_params()
+	game.mg.phase = GSRepMinigame.Phase.IDLE
+	game._on_rep_finished(GSRepMinigame.simulate_rep(0.0, p2["technique"], 1.0, rng2))
+	if game.sim.is_set_active():
+		await _key(KEY_R)
+	await _frames(2)
 	check(game.sim.day == start_day + 1, "a set that runs past 2 AM passes you out into the next day")
 	check(not game.sim.is_set_active() and not player.input_locked, "and leaves you free to move")
 	check(not hud.is_local_done(), "and the done button is reset")
@@ -141,9 +168,15 @@ func _ready() -> void:
 	await _key(KEY_R)
 	await _frames(5)
 	check(not game.sim.is_set_active(), "set ends after key spam")
+	if get_tree().paused:  # Esc opened the pause menu: Esc again closes it
+		await _key(KEY_ESCAPE)
+	check(not get_tree().paused, "Esc closes the pause menu")
 	if game.sim.done_for_day:
 		await _key(KEY_N)
 	check(not player.input_locked, "player free after key spam")
+
+	# --- supplements and substances change the sim ------------------------------
+	await _supplements()
 
 	print("RESULT: %s (%d failure(s))" % ["OK" if fails == 0 else "FAILED", fails])
 	get_tree().quit(0 if fails == 0 else 1)
@@ -223,11 +256,18 @@ func _do_set(station: String, skill: float) -> bool:
 	return int(game.last_set.get("reps", 0)) > 0
 
 
-func _eat() -> void:
+func _eat(food := "boiled_chicken") -> void:
 	var spot: Node3D = get_tree().get_first_node_in_group("food_spot")
 	player.global_position = spot.global_position + Vector3(0, 0.1, 0)
 	await _frames(3)
+	var guard := 0
+	while game.FRIDGE[game._fridge_pick] != food and guard < 30:  # Down arrow through the fridge
+		guard += 1
+		await _key(KEY_DOWN)
+	check(game.FRIDGE[game._fridge_pick] == food, "fridge has %s" % food)
+	var kcal: float = game.sim.kcal_today
 	await _key(KEY_E)
+	check(game.sim.kcal_today > kcal or game.sim.stomach > game.sim.stomach_capacity, "ate %s" % food)
 
 
 func _pose() -> void:
@@ -235,10 +275,10 @@ func _pose() -> void:
 	player.global_position = spot.global_position + Vector3(0, 0.1, 0)
 	await _frames(3)
 	await _key(KEY_E)
-	if game._mirror_layer == null:
+	if game.mirror == null:
 		check(game.sim.hours_left_today() < 0.5, "E at the mirror opens the posing game")
 		return
-	var solo = game._mirror_layer.get_child(0)
+	var solo = game.mirror
 	var guard := 0
 	while solo.state == "play" and guard < 4000:
 		guard += 1
@@ -247,5 +287,83 @@ func _pose() -> void:
 				n["_hit"] = true
 				solo.press(int(n["lane"]))
 		solo.step(1.0 / 60.0)
-	solo.finished.emit(solo._result())
+	solo.close()
 	await _frames(2)
+
+
+func _use(item: String) -> void:
+	Shop.earn(game.PID, 5000, "test money")
+	var r: Dictionary = Shop.buy(game.PID, item)
+	check(r["ok"], "bought %s (%s)" % [item, r.get("reason", "")])
+	r = Shop.use_item(game.PID, item)
+	check(r["ok"], "used %s (%s)" % [item, r.get("reason", "")])
+
+
+func _supplements() -> void:
+	var sim: GymSim = game.sim
+	var base: float = sim.current_1rm("bench")
+	await _use("creatine")
+	var cr: float = sim.current_1rm("bench")
+	check(cr > base * 1.03, "creatine raises today's bench (%.1f -> %.1f)" % [base, cr])
+	var rir0: float = sim.mod("stamina_add", 0.0)
+	await _use("pre_workout")
+	check(sim.mod("stamina_add", 0.0) > rir0 + 10.0, "pre-workout adds stamina (extra reps)")
+	check(sim.mod("sleep_quality_add", 0.0) < 0.0, "pre-workout hurts sleep while it lasts")
+	Shop.advance_time(4.0)
+	check(sim.mod("sleep_quality_add", 0.0) == 0.0, "pre-workout wears off after 3 hours")
+	await _use("steroid_starter")
+	check(sim.mod("muscle_gain_mult", 1.0) > 1.4, "steroids boost muscle growth")
+	check(sim.mod("injury_risk_mult", 1.0) > 1.0, "steroids raise injury risk")
+	check(sim.current_1rm("bench") > cr * 1.1, "steroids raise strength (%.1f)" % sim.current_1rm("bench"))
+	# Sleep through the 7-day cycle: shop time follows nights now, not just awake hours.
+	var d0 := sim.day
+	for d in 8:
+		await _key(KEY_N)
+	check(sim.mod("muscle_gain_mult", 1.0) < 1.4, "steroid cycle ends after a week of nights (day %d -> %d, x%.2f)" % [d0, sim.day, sim.mod("muscle_gain_mult", 1.0)])
+	check(sim.mod("strength_mult", 1.0) < 1.0, "then the post-cycle crash hits")
+	for d in 4:
+		await _key(KEY_N)
+	check(is_equal_approx(sim.mod("strength_mult", 1.0), 1.0), "crash wears off")
+	await _use("weed_joint")
+	check(sim.mod("form_stability_add", 0.0) < 0.0, "weed makes your form wobbly")
+	check(sim.mod("appetite_mult", 1.0) > 1.0, "weed gives the munchies (more fits in the stomach)")
+	check(sim.mod("recovery_mult", 1.0) > 1.0, "weed helps recovery")
+	var rng := RandomNumberGenerator.new()
+	sim.start_set("bench", 30.0)
+	var p := sim.next_rep_params()
+	check(float(p["difficulty"]) > 0.05, "weed makes the timing harder (difficulty %.2f)" % p["difficulty"])
+	sim.end_set()
+	pass_("supplements and substances")
+
+
+func _print_diff(path: String, a: Variant, b: Variant) -> void:
+	if typeof(a) == TYPE_DICTIONARY and typeof(b) == TYPE_DICTIONARY:
+		for key in a.keys():
+			if JSON.stringify(a[key]) != JSON.stringify(b.get(key)):
+				_print_diff(path + "." + str(key), a[key], b.get(key))
+		for key in b.keys():
+			if not a.has(key):
+				print("   %s.%s only after load: %s" % [path, key, JSON.stringify(b[key])])
+	else:
+		print("   %s: saved %s, loaded %s" % [path, JSON.stringify(a), JSON.stringify(b)])
+
+
+## Equal, allowing the last-digit float wobble a JSON round trip can add.
+func _same(a: Variant, b: Variant) -> bool:
+	if typeof(a) == TYPE_DICTIONARY and typeof(b) == TYPE_DICTIONARY:
+		if a.size() != b.size():
+			return false
+		for key in a.keys():
+			if not b.has(key) or not _same(a[key], b[key]):
+				return false
+		return true
+	if typeof(a) == TYPE_ARRAY and typeof(b) == TYPE_ARRAY:
+		if a.size() != b.size():
+			return false
+		for i in a.size():
+			if not _same(a[i], b[i]):
+				return false
+		return true
+	if typeof(a) in [TYPE_FLOAT, TYPE_INT] and typeof(b) in [TYPE_FLOAT, TYPE_INT]:
+		return absf(float(a) - float(b)) <= 1e-9 * maxf(1.0, absf(float(a)))
+	return a == b

@@ -33,7 +33,7 @@ func _ready() -> void:
 	game._interact()
 	await _frames(200)
 	await _shot(out + "/3_mirror.png")
-	game._mirror_layer.get_child(0).finished.emit({})
+	game.mirror.close()
 	game.player.global_position = Vector3(0, 0.2, -1.0)
 	game.player.set_camera_yaw(0.0)
 	game.player.toggle_blender_character()

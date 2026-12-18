@@ -31,6 +31,8 @@ func _ready() -> void:
 	super._ready()
 	# Ragdoll should be as wide as the character looks.
 	ragdolled.connect(func(_r): Audio.play(&"ragdoll_hit", global_position))
+	if GymCharacterAnimator.saved_choice():
+		toggle_blender_character.call_deferred()
 
 
 func _build_visual() -> void:
@@ -79,6 +81,13 @@ func _unhandled_input(event: InputEvent) -> void:
 func _apply_cam() -> void:
 	cam_pivot.rotation = Vector3(0, _yaw, 0)
 	spring.rotation = Vector3(_pitch, 0, 0)
+
+
+## Right-stick look from the Pad autoload (already scaled to radians).
+func pad_look(v: Vector2) -> void:
+	_yaw -= v.x
+	_pitch = clampf(_pitch - v.y, -1.2, 0.5)
+	_apply_cam()
 
 
 ## Point the camera to look from behind at the given world yaw (+Z-forward convention).
@@ -131,28 +140,33 @@ func lock_to(pos: Vector3, facing_yaw: float) -> void:
 func unlock() -> void:
 	input_locked = false
 	body.play_pose("relaxed")
+	anim_event(&"set_end")
 
 
-## Swap between the animated cartoon body and the Blender-made model.
-## The Blender model has the same body-stat shape keys but no animations yet.
+## Swap between the cartoon body and the Blender-made model. Both are fully
+## animated; the Blender one is animated from code by GymCharacterAnimator.
+## The choice is remembered between runs.
 func toggle_blender_character() -> void:
 	if blender_char == null:
-		blender_char = ArtProps.make_character()
-		if blender_char == null:
-			return
-		blender_char.rotation.y = PI
-		_visual.add_child(blender_char)
-		# Its rest pose is a T-pose; drop the arms to the sides.
-		var sk := blender_char.find_child("Skeleton3D", true, false) as Skeleton3D
-		if sk:
-			for side in [["LeftUpperArm", 1.0], ["RightUpperArm", -1.0]]:
-				var i := sk.find_bone(side[0])
-				if i != -1:
-					sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3(0, 0, 1), side[1] * 1.35))
+		var anim := GymCharacterAnimator.new()
+		anim.rotation.y = PI   # the model faces +Z, ChaosPlayer faces -Z
+		_visual.add_child(anim)
+		anim.setup(self)
+		blender_char = anim
 	using_blender = not using_blender
 	blender_char.visible = using_blender
 	body.visible = not using_blender
 	apply_blender_stats(_last_stats)
+	if using_blender:
+		blender_char.call("snap_stats")
+	GymCharacterAnimator.save_choice(using_blender)
+
+
+## Tell the Blender character what's happening: set_start(station), rep,
+## rep_fail, set_end, eat, sleep. Harmless if it isn't in use.
+func anim_event(kind: StringName, arg: Variant = "") -> void:
+	if blender_char:
+		blender_char.call("event", kind, arg)
 
 
 func apply_blender_stats(stats: Dictionary) -> void:

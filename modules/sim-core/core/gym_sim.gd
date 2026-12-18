@@ -107,6 +107,17 @@ var bulk_days := 0               # consecutive days in a bulk phase hitting surp
 # Active set
 var _set: Dictionary = {}
 
+## Optional buff hook (shop supplements, gear, gym upgrades):
+## func(stat: String, base: float) -> float. The game wires it to Shop.get_stat.
+## Stats read: strength_mult, stamina_add, fatigue_rate_mult, form_stability_add,
+## injury_risk_mult, reaction_speed_mult, muscle_gain_mult, recovery_mult,
+## sleep_quality_add, mood_add, calorie_burn_mult, appetite_mult.
+var modifier: Callable = Callable()
+
+
+func mod(stat: String, base: float) -> float:
+	return float(modifier.call(stat, base)) if modifier.is_valid() else base
+
 
 func _init() -> void:
 	rng.randomize()
@@ -169,7 +180,7 @@ func average_muscle_mass() -> float:
 
 
 func tdee() -> float:
-	return bodyweight_kg() * 30.0 + training_kcal_today
+	return (bodyweight_kg() * 30.0 + training_kcal_today) * mod("calorie_burn_mult", 1.0)
 
 
 func kcal_target() -> float:
@@ -218,7 +229,7 @@ func current_1rm(lift_id: String) -> float:
 	var prime := _prime_mover(lift_id)
 	var fat := float(muscles[prime]["fatigue"])
 	var mult := (1.0 - 0.25 * fat / 100.0) * (0.88 + 0.12 * energy / 100.0) * (1.0 - 0.08 * bloat / 100.0)
-	return base_1rm(lift_id) * mult
+	return base_1rm(lift_id) * mult * mod("strength_mult", 1.0)  # creatine, steroids
 
 
 static func epley_e1rm(weight: float, reps: int) -> float:
@@ -274,7 +285,8 @@ func start_set(lift_id: String, weight_kg: float) -> Dictionary:
 func _reps_in_reserve() -> float:
 	var rel: float = _set["rel"]
 	var endurance_bonus := 1.0 + 0.3 * endurance
-	return max_reps_at(rel) * endurance_bonus - float(_set["reps"]) - 1.0 - float(_set["rir_penalty"])
+	var buff := mod("stamina_add", 0.0) / 10.0  # pre-workout +15 -> 1.5 extra reps
+	return max_reps_at(rel) * endurance_bonus + buff - float(_set["reps"]) - 1.0 - float(_set["rir_penalty"])
 
 
 ## Parameters for the next rep's minigame. Feed straight into GSRepMinigame.start().
@@ -283,6 +295,8 @@ func next_rep_params() -> Dictionary:
 		return {}
 	var rir := _reps_in_reserve()
 	var difficulty := clampf(1.0 - rir / 6.0, 0.0, 1.0)
+	# Slow reactions (weed) make the timing harder.
+	difficulty = clampf(difficulty + (1.0 - mod("reaction_speed_mult", 1.0)) * 0.5, 0.0, 1.0)
 	var L: Dictionary = lifts[_set["lift_id"]]
 	return {
 		"difficulty": difficulty,
@@ -300,11 +314,13 @@ func commit_rep(rep: Dictionary) -> Dictionary:
 	var rir := _reps_in_reserve()
 	var success: bool = rep.get("success", false) and rir >= -1.0
 	var form: float = clampf(float(rep.get("form", 0.0)), 0.0, 1.0)
+	if form > 0.0:
+		form = clampf(form + mod("form_stability_add", 0.0) / 100.0, 0.05, 1.0)  # belt +, weed -
 	var shares: Dictionary = GSData.lift(lift_id)["muscles"]
 
 	# Fatigue accumulates on every attempted rep.
 	for g in shares.keys():
-		var add := FATIGUE_PER_REP * rel * float(shares[g]) * (1.5 - 0.5 * form)
+		var add := FATIGUE_PER_REP * rel * float(shares[g]) * (1.5 - 0.5 * form) * mod("fatigue_rate_mult", 1.0)
 		muscles[g]["fatigue"] = minf(100.0, float(muscles[g]["fatigue"]) + add)
 		_set["fatigue_by_muscle"][g] = float(_set["fatigue_by_muscle"].get(g, 0.0)) + add
 	energy = maxf(0.0, energy - 0.6 * rel)
@@ -317,6 +333,7 @@ func commit_rep(rep: Dictionary) -> Dictionary:
 		risk *= 2.0
 	if not success:
 		risk *= 3.0
+	risk *= mod("injury_risk_mult", 1.0)
 	if rng.randf() < risk and _set["injury"].is_empty():
 		var days := 2 if rng.randf() < 0.75 else 7
 		muscles[prime]["injury_days"] = days
@@ -509,7 +526,7 @@ func eat(food_id: String, servings: int = 1, speed_skill: float = 0.5) -> Dictio
 		return {"ok": false, "reason": tc["reason"], "eaten": 0}
 	var eaten := 0
 	var events: Array = []
-	var hard_limit := stomach_capacity * (1.2 + 0.15 * speed_skill)
+	var hard_limit := stomach_capacity * (1.2 + 0.15 * speed_skill) * mod("appetite_mult", 1.0)  # munchies
 	var is_chicken: bool = "chicken" in f["tags"]
 	for i in range(maxi(1, servings)):
 		if stomach + float(f["volume"]) > hard_limit:
@@ -543,7 +560,9 @@ func eat(food_id: String, servings: int = 1, speed_skill: float = 0.5) -> Dictio
 		"reason": "" if eaten > 0 else "Too full.",
 	}
 	if eaten > 0:
-		pass_time(ACTIVITY_HOURS["meal"])  # one meal, however many servings
+		# One meal, however many servings. Foods from the content sheet carry their
+		# own eating time ("minutes"); the rest use the default meal cost.
+		pass_time(maxf(5.0, float(f["minutes"]) * eaten) / 60.0 if f.has("minutes") else ACTIVITY_HOURS["meal"])
 	food_eaten.emit(food_id, result)
 	body_changed.emit(get_body_snapshot())
 	return result
@@ -592,7 +611,7 @@ func pass_time(hours: float) -> void:
 	bloat = maxf(0.0, bloat - BLOAT_DECAY_PER_HOUR * hours)
 	energy = maxf(0.0, energy - 3.5 * hours)
 	for m in muscles.values():
-		m["fatigue"] = maxf(0.0, float(m["fatigue"]) - FATIGUE_AWAKE_RECOVERY * hours)
+		m["fatigue"] = maxf(0.0, float(m["fatigue"]) - FATIGUE_AWAKE_RECOVERY * hours * mod("recovery_mult", 1.0))
 		m["pump"] = maxf(0.0, float(m["pump"]) - 0.25 * hours)
 	clock_changed.emit(hour, hours_left_today())
 	if hour >= PASS_OUT_HOUR and not done_for_day:
@@ -691,7 +710,7 @@ func end_day() -> Dictionary:
 		done_for_day = true
 		bedtime_hour = hour
 	var hours := expected_sleep_hours()
-	var quality := bed_quality
+	var quality := clampf(bed_quality + mod("sleep_quality_add", 0.0) / 100.0, 0.0, 1.0)  # late pre-workout
 	if passed_out:
 		quality *= 0.4
 	var report := sleep(hours, quality)
@@ -743,7 +762,7 @@ func sleep(hours: float = 8.0, quality: float = 0.8) -> Dictionary:
 			var mass: float = m["mass"]
 			var ceiling_factor := pow(maxf(0.0, 1.0 - mass), 1.5)
 			var memory := 2.0 if mass < float(m["peak_mass"]) - 0.01 else 1.0
-			var gain := stim * GROWTH_RATE * protein_factor * sleep_factor * calorie_factor * ceiling_factor * memory
+			var gain := stim * GROWTH_RATE * protein_factor * sleep_factor * calorie_factor * ceiling_factor * memory * mod("muscle_gain_mult", 1.0)
 			m["mass"] = minf(1.0, mass + gain)
 			m["peak_mass"] = maxf(float(m["peak_mass"]), float(m["mass"]))
 			report["growth"][g] = gain
@@ -752,7 +771,7 @@ func sleep(hours: float = 8.0, quality: float = 0.8) -> Dictionary:
 			m["mass"] = maxf(0.0, float(m["mass"]) - DETRAIN_PER_DAY)
 		m["stimulus"] = 0.0
 		m["pump"] = 0.0
-		m["fatigue"] = maxf(0.0, float(m["fatigue"]) - FATIGUE_SLEEP_RECOVERY * hours * (0.5 + 0.5 * quality) * (0.7 + 0.3 * protein_factor))
+		m["fatigue"] = maxf(0.0, float(m["fatigue"]) - FATIGUE_SLEEP_RECOVERY * hours * (0.5 + 0.5 * quality) * (0.7 + 0.3 * protein_factor) * mod("recovery_mult", 1.0))
 		if int(m["injury_days"]) > 0:
 			m["injury_days"] = int(m["injury_days"]) - 1
 
@@ -807,8 +826,9 @@ func sleep(hours: float = 8.0, quality: float = 0.8) -> Dictionary:
 		mood = maxf(0.0, mood - 8.0)
 		report["notes"].append("short_sleep")
 	else:
-		# A good night pulls mood back toward a neutral 60.
-		mood = clampf(mood + (60.0 - mood) * 0.3 * quality + 2.0, 0.0, 100.0)
+		# A good night pulls mood back toward a neutral 60 (moved by gym upgrades, steroid crash...).
+		var neutral := 60.0 + mod("mood_add", 0.0)
+		mood = clampf(mood + (neutral - mood) * 0.3 * quality + 2.0, 0.0, 100.0)
 
 	stomach = maxf(0.0, stomach - DIGEST_PER_HOUR * hours)
 	bloat = 0.0

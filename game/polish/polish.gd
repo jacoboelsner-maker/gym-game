@@ -72,6 +72,8 @@ func wants_title() -> bool:
 		return false
 	if "--no-title" in OS.get_cmdline_user_args():
 		return false
+	if CoopNet.is_online():   # co-op already went through the menus and lobby
+		return false
 	return get_tree().current_scene == game
 
 
@@ -81,7 +83,7 @@ func is_busy() -> bool:
 		return true
 	if sleep_seq.running or pause_menu.visible:
 		return true
-	if game.get("shop_ui") != null or game.get("_mirror_layer") != null:
+	if game.get("shop_ui") != null or game.get("mirror") != null or game.get("posedown") != null:
 		return true
 	return false
 

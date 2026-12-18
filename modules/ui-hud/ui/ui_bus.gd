@@ -26,7 +26,7 @@ signal ui_sound(kind: String)                   # "hover", "click", "pr", "goal"
 const SCENES := {
 	"main_menu": "res://modules/ui-hud/ui/menus/main_menu.tscn",
 	"lobby": "res://modules/ui-hud/ui/lobby/lobby.tscn",
-	"game": "res://modules/ui-hud/demo/game_demo.tscn",
+	"game": "res://game/gym_game.tscn",
 }
 
 ## Is the local player the lobby host? (Only host can change chaos / start.)
