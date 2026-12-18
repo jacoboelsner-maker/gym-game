@@ -4,7 +4,7 @@ A comedic 4-player co-op gym sim made in Godot 4 (free game engine).
 
 ## How to play the current build (no coding needed)
 
-1. **Download Godot 4.5** (free) from https://godotengine.org/download.
+1. **Download Godot 4.8** (free) from https://godotengine.org/download.
    Pick the normal "Godot Engine" download, not the ".NET" one.
    It's a single app, no installer: unzip it and double-click it.
 2. **Download this game's files.** On the GitHub page for this repo, click the
@@ -28,6 +28,6 @@ Controls right now: **WASD** to move, **Space** to jump, **Esc / close window** 
 
 ## For developers
 
-- Engine: Godot 4.5.x, Jolt physics, Forward+ renderer.
+- Engine: Godot 4.8, Jolt physics, Forward+ renderer.
 - Smoke test: `godot --headless --path . -s res://tests/smoke_test.gd`
 - Never push straight to `main`; open a pull request.
