@@ -1,6 +1,6 @@
 # Character creator
 
-The silly dress-up screen. It opens when the game starts; "LET'S LIFT!" saves the
+The silly dress-up screen. It opens from the title screen (DRESS UP button, the first START LIFTING, and NEW GAME); "LET'S LIFT!" saves the
 look and drops you in the gym. Everything is built in code on top of the
 body-morph `CartoonBody` (no models or textures), so it grows with the body:
 the MOM tattoo stretches out as your bicep gets huge.
@@ -18,7 +18,7 @@ the MOM tattoo stretches out as your bicep gets huge.
   dress their `CartoonBody` with `LookDresser.dress(body, look)`.
 - Sync uses only public CoopNet calls: `request_action("set_look")` -> host `broadcast_event("look")`,
   plus `"looks_all"` when someone joins. Every incoming look goes through `CharacterLook.sanitize()`.
-- Main menu -> creator -> lobby: set `CharacterCreator.next_scene` (static var on the script)
+- `Looks.open_creator()` opens it. Main menu -> creator -> lobby: set `CharacterCreator.next_scene` (static var on the script)
   before changing to `res://game/creator/character_creator.tscn`. Default is the gym.
 - Grunts: `Looks.grunt(hard, pos)` (gym_game.gd uses it for rep grunts).
 

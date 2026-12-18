@@ -24,6 +24,8 @@ var local_look: Dictionary = CharacterLook.default_look()
 var has_saved_look := false
 ## peer_id -> look. Filled while online.
 var looks: Dictionary = {}
+## Set by the creator so the gym skips its title screen right after dressing up.
+var skip_title_once := false
 
 
 func _ready() -> void:
@@ -36,6 +38,12 @@ func _ready() -> void:
 		net.player_left.connect(func(pid): looks.erase(pid))
 		net.joined_lobby.connect(_publish)
 		net.hosting_started.connect(func(_code): _publish())
+
+
+## Go to the character creator; "LET'S LIFT!" comes back to the gym.
+func open_creator() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file.call_deferred("res://game/creator/character_creator.tscn")
 
 
 func set_local_look(look: Dictionary, save := true) -> void:

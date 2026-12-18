@@ -72,6 +72,9 @@ func wants_title() -> bool:
 		return false
 	if "--no-title" in OS.get_cmdline_user_args():
 		return false
+	if Looks.skip_title_once:   # just came from the character creator
+		Looks.skip_title_once = false
+		return false
 	return get_tree().current_scene == game
 
 

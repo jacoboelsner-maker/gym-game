@@ -60,7 +60,7 @@ func _input(event: InputEvent) -> void:
 	# Keep game keys (E, N, R...) from reaching the gym while the title is up.
 	if visible and event is InputEventKey:
 		if event.pressed and not event.echo and event.keycode in [KEY_ENTER, KEY_KP_ENTER] and not _confirm.visible:
-			start_game()
+			_start_pressed()
 		get_viewport().set_input_as_handled()
 
 
@@ -106,9 +106,10 @@ func _build() -> void:
 	var day := 1
 	if _has_save() and polish.sim():
 		day = int(polish.sim().day)
-	_menu.add_child(_button("CONTINUE  ·  DAY %d" % day if _has_save() else "START LIFTING", UiTheme.LIME, start_game))
+	_menu.add_child(_button("CONTINUE  ·  DAY %d" % day if _has_save() else "START LIFTING", UiTheme.LIME, _start_pressed))
 	if _has_save():
 		_menu.add_child(_button("NEW GAME", UiTheme.CYAN, _show_confirm.bind(true)))
+	_menu.add_child(_button("DRESS UP", UiTheme.PINK, Looks.open_creator))
 	_menu.add_child(_button("CONTROLS", UiTheme.YELLOW, func(): polish.prompt_bar.show_help(not polish.prompt_bar.help.visible)))
 	_menu.add_child(_button("QUIT", Color("ff9aa8"), func(): get_tree().quit()))
 
@@ -162,6 +163,15 @@ func _show_confirm(on: bool) -> void:
 	_confirm.visible = on
 
 
+## Player pressed start. First time ever: make your guy in the creator first.
+func _start_pressed() -> void:
+	if not Looks.has_saved_look and not _leaving:
+		_leaving = true
+		Looks.open_creator()
+		return
+	start_game()
+
+
 func start_game() -> void:
 	if _leaving:
 		return
@@ -192,4 +202,4 @@ func _new_game() -> void:
 		var p := str(polish.game.get(key))
 		if p != "" and FileAccess.file_exists(p):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
-	get_tree().reload_current_scene()
+	Looks.open_creator()   # new game: pick a new look and starting body

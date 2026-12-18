@@ -1,6 +1,6 @@
 extends Node3D
 ## The character creator: make your lifter look as dumb as possible, then lift.
-## Shown when the game starts (and later between the main menu and the lobby).
+## Opened from the title screen (DRESS UP, first START LIFTING, NEW GAME).
 ## Saves the look through the Looks autoload, which also syncs it in co-op.
 ##
 ## Screenshot/test hooks: pass `-- --look-shot=<path> --look-seed=<n>`.
@@ -434,6 +434,7 @@ func _done() -> void:
 		UiBus.local_name = n
 	Looks.set_local_look(look)
 	Audio.play(&"crowd_cheer")
+	Looks.skip_title_once = true
 	get_tree().change_scene_to_file(next_scene)
 
 
