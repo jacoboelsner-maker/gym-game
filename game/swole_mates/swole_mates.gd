@@ -26,7 +26,7 @@ signal mate_barked(mate: SwoleMate, text: String, kind: String)
 signal mates_changed
 
 const MAX_CREW := 4
-const DEFAULT_COUNT := 3   # solo: fill the crew to 4 (TUNING guess)
+const DEFAULT_COUNT := 0   # Jacob: empty gym by default; F3 adds swole mates
 
 var mates: Array[SwoleMate] = []
 var day_flow: GSDayFlow
@@ -47,7 +47,7 @@ func start(p_level: Node3D, p_day_flow: GSDayFlow, count := -1, p_save_path := "
 	set_count(count, saved)
 
 
-## F3 in game: 3 -> 0 -> 1 -> 2 -> 3 bots.
+## F3 in game: 0 -> 1 -> 2 -> 3 -> 0 bots.
 func cycle_count() -> int:
 	set_count((mates.size() + 1) % MAX_CREW)
 	save()

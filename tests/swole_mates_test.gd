@@ -21,6 +21,8 @@ func _ready() -> void:
 	for i in 10:
 		await get_tree().process_frame
 	var mates: SwoleMates = game.mates
+	check(mates != null and mates.mates.is_empty(), "no swole mates by default (empty gym)")
+	mates.set_count(3)
 	check(mates != null and mates.mates.size() == 3, "3 swole mates join a solo game")
 	check(game.day_flow.players.size() == 4, "they count for the day flip (4 sims)")
 	var names := mates.mates.map(func(m): return m.player_name)
