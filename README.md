@@ -134,14 +134,31 @@ On the title screen click **PLAY WITH FRIENDS**, type your name, then:
 6. **Esc** opens the pause menu (the game keeps running for everyone) with
    **SAVE & LEAVE THE GYM**.
 
+7. Thrown plates, shoved dumbbells and the gym regulars (NPCs) are the same
+   on every screen: hit a friend with a plate and it knocks them over on
+   theirs too. Knock an NPC down and they get mad at you, not at a ghost.
+8. **Voice chat**: hold **T** (or d-pad up) to talk. Friends hear you from
+   where you stand: loud up close, gone past about 28 m, muffled through
+   walls. A yellow speaker icon floats over whoever is talking. The pause
+   menu has the friends' volume, mic mode (hold T / open mic / off) and a
+   mute button for each friend. Grunt into the mic as you finish a rep for a
+   **GRUNT BONUS** (extra pump).
+
 ![four lifters in one gym](docs/screenshots/7_coop.png)
 
 Try 4 players on one computer: in Godot, menu **Debug → Customize Run
 Instances…**, tick **Enable Multiple Instances**, set **4**, press F5.
 
-Over the internet (not the same Wi-Fi) works only if the host forwards UDP
-port 24680 on their router, until Steam lobbies are added (needs the $100
-Steam fee and an App ID).
+**Over the internet with Steam (no router setup):** have Steam open and
+logged in on every computer. The host clicks **HOST A GYM**, and the code
+shows as **STEAM GYM #…**. Friends who are on the host's Steam friends list
+see **JOIN <NAME>'S GYM** in their join list, the host can press **INVITE**
+in the lobby, or a friend can type the Steam gym number. Until the game has
+its own Steam page it uses Steam's free test app (Steam shows "Spacewar").
+The Windows build downloads the GodotSteam add-on automatically
+(`tools/get_godotsteam.sh`); without it, or with Steam closed, co-op falls
+back to typing the host's address (which needs UDP port 24680 forwarded on
+the host's router for internet play).
 
 ## Folder layout
 
@@ -164,7 +181,8 @@ Steam fee and an App ID).
 - Long playtest (30 scripted days of lifting, eating, posing, work, shop, save/reload, all-nighters): `godot --headless --path . res://tests/playtest.tscn -- --days=30`. Also look for `SCRIPT ERROR` lines in its output.
 - Windows build: `.github/workflows/windows-build.yml` runs on every push to `main` and replaces the `windows-latest` release. Local: `godot --headless --path . --export-release Windows builds/windows/GymGame.exe` (needs the 4.8 export templates). Preset is in `export_presets.cfg` (single .exe with the game data embedded; docs/ and tests/ left out).
 - Co-op tests: `GODOT=godot bash tests/coop_test.sh` (host + 3 bots + a refused 5th, real gym scene;
-  `POSEDOWN=1` also runs the end-of-day vote) and `GODOT=godot bash tests/coop_lobby_test.sh`
+  `POSEDOWN=1` also runs the end-of-day vote, `TRANSPORT=fakesteam` runs it over the Steam code with a Steam stand-in, `VOICE=1` checks voice chat;
+  voice details: `godot --headless --path . res://tests/voice_test.tscn`) and `GODOT=godot bash tests/coop_lobby_test.sh`
   (menus → locker room → gym). Co-op glue lives in `game/coop/` (see `coop_game.gd` header).
 - Screenshots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/screenshots.tscn -- docs/screenshots`
 - The playable scene is `game/gym_game.tscn`; `game/gym_game.gd` is the glue between modules.

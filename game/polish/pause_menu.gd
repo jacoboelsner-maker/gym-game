@@ -39,6 +39,7 @@ func _ready() -> void:
 	for s in SLIDERS:
 		v.add_child(_slider(s[0], s[1]))
 	if CoopNet.is_online():
+		CoopVoice.add_pause_rows(self, v)   # voice chat: friends volume, mic mode, mute
 		v.add_child(_button("SAVE & LEAVE THE GYM", UiTheme.CYAN, _leave_coop))
 	elif polish.get_tree().current_scene == polish.game:
 		v.add_child(_button("SAVE & BACK TO TITLE", UiTheme.CYAN, _to_title))

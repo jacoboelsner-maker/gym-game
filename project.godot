@@ -54,6 +54,10 @@ ui_pause={
 
 anti_aliasing/quality/msaa_3d=2
 
+[audio]
+
+driver/enable_input=true
+
 [autoload]
 
 CoopNet="*res://modules/coop-net/coop_net/coop_net.gd"
