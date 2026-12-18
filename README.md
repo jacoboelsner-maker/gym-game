@@ -182,7 +182,6 @@ Steam fee and an App ID).
 - Smoke test: `godot --headless --path . res://tests/smoke_test.tscn`
 - Blender character animation test: `godot --headless --path . res://tests/blender_anim_test.tscn` (add `-- <dir>` under xvfb-run with `--rendering-driver opengl3` for screenshots)
 - Swolelord vote rules: `godot --headless --path . -s res://tests/swolelord_test.gd`
-
 - Rep minigame: `game/lifting/tap_lift.gd` (TapLift, extends sim-core's GSRepMinigame, same result fields), drawn by `game/rep_meter.gd`. Test: `godot --headless --path . res://tests/tap_lift_test.tscn`. Controller: `game/controls/pad.gd` (autoload `Pad`), test `res://tests/pad_test.tscn`. Shots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/lift_shots.tscn -- <dir>`
 - Settings + keybinds: autoload `Keybinds` (`game/controls/keybinds.gd`) owns every rebindable action (list at the top of the file, saved to `user://keybinds.cfg`); game code reads named actions (`Keybinds.pressed(event, &"interact")`), and prompt text like `[E] BENCH` goes through `Keybinds.translate()`. Settings screen: `game/settings/settings_screen.gd` (values in the `Settings` autoload, `user://settings.cfg`). Test: `godot --headless --path . res://tests/keybinds_test.tscn`. Shots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/settings_shots.tscn -- <dir>`
 - Long playtest (30 scripted days of lifting, eating, posing, work, shop, save/reload, all-nighters): `godot --headless --path . res://tests/playtest.tscn -- --days=30`. Also look for `SCRIPT ERROR` lines in its output.

@@ -75,6 +75,7 @@ var _dimmed: Array = []         # [light, old_energy]
 var _hidden: Array = []         # nodes we hid for the show
 var _old_cam: Camera3D
 var _online := false
+var _last_stick := 0.0
 var _is_host := true
 
 
@@ -281,9 +282,6 @@ static func ensure_vote_actions() -> void:
 				ev = InputEventKey.new()
 				ev.physical_keycode = code
 			InputMap.action_add_event(a, ev)
-
-
-var _last_stick := 0.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
