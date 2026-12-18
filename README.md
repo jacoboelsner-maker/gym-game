@@ -64,6 +64,7 @@ there with the **Run workflow** button.
 | Q / E during curls and rows | Alternate left, right, left, right to curl (same hand twice = fumble) |
 | R | Rack the bar (end the set) |
 | N | I'm done for today (sleep, muscles grow overnight) |
+| F4 | Bring the gym regulars (NPCs) in, or send them home. The gym starts empty |
 | F2 | Swap between the cartoon body and the Blender-made character (both animated; the game remembers your pick) |
 | F1 | Controls card (on day 1 it swaps with the first-day tips) |
 | F3 | Change how many AI swole mates are in your crew (starts at 0, then 1, 2, 3). They train, eat, pose, go to bed and vote at the posedown |

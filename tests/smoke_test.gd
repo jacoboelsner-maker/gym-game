@@ -100,6 +100,9 @@ func _ready() -> void:
 	player.recover()
 	check(not player.is_ragdoll and player.body.visible, "player gets back up")
 	# NPCs: five regulars wander the garage, bark, and fall over when hit.
+	check(get_tree().get_nodes_in_group("gym_npc").is_empty(), "gym starts empty (no NPC regulars)")
+	game._toggle_npcs()   # the rest of the test uses them
+	await get_tree().process_frame
 	var npcs := get_tree().get_nodes_in_group("gym_npc")
 	check(npcs.size() == 5, "5 NPC regulars spawned (%d)" % npcs.size())
 	var barks := [0]
