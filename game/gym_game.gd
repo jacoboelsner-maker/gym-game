@@ -116,6 +116,8 @@ func _ready() -> void:
 	UiBus.money_changed.emit(Shop.get_money(PID))
 	UiBus.feed_message.emit("Welcome to the garage. Walk up to a station and press E.", Color.WHITE)
 	_push_stats()
+	# Camera feel, lighting, juice, prompts, start screen, sleep sequence, pause menu.
+	add_child(GamePolish.new(self))
 
 
 # ------------------------------------------------------------------ per frame
