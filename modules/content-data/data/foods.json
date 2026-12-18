@@ -1,0 +1,460 @@
+{
+  "version": 1,
+  "notes": [
+    "The first 8 ids and their kcal/protein/volume/price/mood match sim-core GSData.FOODS so nothing breaks. New items follow the same fields.",
+    "kcal and protein (g) per serving. volume = share of an empty stomach (sim-core base capacity 1.0, stretches to 1.8 with bulking).",
+    "minutes = day-clock cost to eat one serving (the chicken minigame plays inside this time). price = in-game money.",
+    "source: 'store' (buy anywhere), 'meal_prep' (needs a cooking action, see day_clock.json), 'takeout' (costs travel time unless delivery).",
+    "All values are guesses tuned for a cartoon game, roughly based on real nutrition labels."
+  ],
+  "foods": [
+    {
+      "id": "boiled_chicken",
+      "name": "Boiled Chicken Breast (plain, sad)",
+      "kcal": 165,
+      "protein": 31,
+      "volume": 0.1,
+      "price": 3,
+      "mood": -2,
+      "minutes": 8,
+      "source": "store",
+      "tags": [
+        "chicken",
+        "bulk"
+      ]
+    },
+    {
+      "id": "chicken_bucket",
+      "name": "Bucket of Boiled Chicken (12 breasts)",
+      "kcal": 1980,
+      "protein": 372,
+      "volume": 1.1,
+      "price": 30,
+      "mood": -10,
+      "minutes": 45,
+      "source": "store",
+      "tags": [
+        "chicken",
+        "bulk",
+        "comedy"
+      ],
+      "note": "Overfills a fresh stomach on purpose: triggers stomach_refuses / meat_sweats."
+    },
+    {
+      "id": "rice_bowl",
+      "name": "Rice Bowl",
+      "kcal": 400,
+      "protein": 8,
+      "volume": 0.2,
+      "price": 2,
+      "mood": 1,
+      "minutes": 10,
+      "source": "store",
+      "tags": [
+        "bulk"
+      ]
+    },
+    {
+      "id": "protein_shake",
+      "name": "Protein Shake",
+      "kcal": 150,
+      "protein": 25,
+      "volume": 0.08,
+      "price": 2,
+      "mood": 0,
+      "minutes": 3,
+      "source": "store",
+      "tags": [
+        "supplement"
+      ]
+    },
+    {
+      "id": "mass_gainer",
+      "name": "Mass Gainer (2 scoops of regret)",
+      "kcal": 1250,
+      "protein": 50,
+      "volume": 0.35,
+      "price": 6,
+      "mood": -1,
+      "minutes": 5,
+      "source": "store",
+      "tags": [
+        "bulk",
+        "supplement"
+      ]
+    },
+    {
+      "id": "oats_pb",
+      "name": "Oats with Peanut Butter",
+      "kcal": 550,
+      "protein": 20,
+      "volume": 0.18,
+      "price": 2,
+      "mood": 3,
+      "minutes": 10,
+      "source": "store",
+      "tags": [
+        "bulk"
+      ]
+    },
+    {
+      "id": "salad",
+      "name": "Side Salad",
+      "kcal": 80,
+      "protein": 3,
+      "volume": 0.15,
+      "price": 3,
+      "mood": 0,
+      "minutes": 8,
+      "source": "store",
+      "tags": [
+        "cut"
+      ]
+    },
+    {
+      "id": "burger",
+      "name": "Double Cheeseburger",
+      "kcal": 750,
+      "protein": 40,
+      "volume": 0.25,
+      "price": 8,
+      "mood": 8,
+      "minutes": 10,
+      "source": "takeout",
+      "tags": [
+        "cheat"
+      ]
+    },
+    {
+      "id": "chicken_100g",
+      "name": "100 g Boiled Chicken (portion)",
+      "kcal": 165,
+      "protein": 31,
+      "volume": 0.08,
+      "price": 2,
+      "mood": -1,
+      "minutes": 5,
+      "source": "store",
+      "tags": [
+        "chicken"
+      ],
+      "note": "For an eating minigame that counts grams. 1 breast ~ 170-200 g raw in real life; the game rounds 1 breast = 1 portion."
+    },
+    {
+      "id": "seasoned_chicken",
+      "name": "Chicken That Has Met a Spice",
+      "kcal": 190,
+      "protein": 31,
+      "volume": 0.1,
+      "price": 4,
+      "mood": 2,
+      "minutes": 8,
+      "source": "meal_prep",
+      "tags": [
+        "chicken",
+        "bulk"
+      ]
+    },
+    {
+      "id": "chicken_rice_box",
+      "name": "Meal Prep Box (chicken, rice, one broccoli)",
+      "kcal": 620,
+      "protein": 50,
+      "volume": 0.3,
+      "price": 5,
+      "mood": 1,
+      "minutes": 15,
+      "source": "meal_prep",
+      "tags": [
+        "chicken",
+        "bulk"
+      ]
+    },
+    {
+      "id": "eggs_6",
+      "name": "Six Eggs, Scrambled Angrily",
+      "kcal": 430,
+      "protein": 36,
+      "volume": 0.18,
+      "price": 3,
+      "mood": 2,
+      "minutes": 10,
+      "source": "store",
+      "tags": [
+        "bulk"
+      ]
+    },
+    {
+      "id": "raw_eggs",
+      "name": "Raw Egg Shot (old-school)",
+      "kcal": 210,
+      "protein": 18,
+      "volume": 0.08,
+      "price": 2,
+      "mood": -4,
+      "minutes": 2,
+      "source": "store",
+      "tags": [
+        "comedy"
+      ],
+      "note": "Hook for a gag animation."
+    },
+    {
+      "id": "greek_yogurt",
+      "name": "Tub of Greek Yogurt",
+      "kcal": 300,
+      "protein": 30,
+      "volume": 0.15,
+      "price": 3,
+      "mood": 1,
+      "minutes": 5,
+      "source": "store",
+      "tags": [
+        "cut",
+        "bulk"
+      ]
+    },
+    {
+      "id": "tuna_can",
+      "name": "Can of Tuna, Eaten Over the Sink",
+      "kcal": 130,
+      "protein": 29,
+      "volume": 0.07,
+      "price": 2,
+      "mood": -3,
+      "minutes": 3,
+      "source": "store",
+      "tags": [
+        "cut"
+      ]
+    },
+    {
+      "id": "steak",
+      "name": "Big Steak",
+      "kcal": 700,
+      "protein": 62,
+      "volume": 0.25,
+      "price": 14,
+      "mood": 6,
+      "minutes": 15,
+      "source": "meal_prep",
+      "tags": [
+        "bulk"
+      ]
+    },
+    {
+      "id": "banana",
+      "name": "Banana (pre-workout)",
+      "kcal": 105,
+      "protein": 1,
+      "volume": 0.05,
+      "price": 1,
+      "mood": 1,
+      "minutes": 1,
+      "source": "store",
+      "tags": [
+        "snack"
+      ],
+      "effect": "+5 energy for the next hour (guess)"
+    },
+    {
+      "id": "pb_sandwich",
+      "name": "PB&J Sandwich",
+      "kcal": 450,
+      "protein": 15,
+      "volume": 0.15,
+      "price": 2,
+      "mood": 4,
+      "minutes": 5,
+      "source": "store",
+      "tags": [
+        "bulk",
+        "snack"
+      ]
+    },
+    {
+      "id": "family_pizza",
+      "name": "Family Pizza (for one)",
+      "kcal": 2400,
+      "protein": 100,
+      "volume": 0.9,
+      "price": 18,
+      "mood": 12,
+      "minutes": 30,
+      "source": "takeout",
+      "tags": [
+        "cheat",
+        "dirty_bulk",
+        "comedy"
+      ]
+    },
+    {
+      "id": "cereal_mixing_bowl",
+      "name": "Cereal in a Mixing Bowl",
+      "kcal": 900,
+      "protein": 25,
+      "volume": 0.35,
+      "price": 3,
+      "mood": 6,
+      "minutes": 8,
+      "source": "store",
+      "tags": [
+        "dirty_bulk"
+      ]
+    },
+    {
+      "id": "rice_cakes",
+      "name": "Rice Cakes (sadness discs)",
+      "kcal": 70,
+      "protein": 1,
+      "volume": 0.06,
+      "price": 1,
+      "mood": -1,
+      "minutes": 2,
+      "source": "store",
+      "tags": [
+        "cut",
+        "comedy"
+      ]
+    },
+    {
+      "id": "black_coffee",
+      "name": "Black Coffee",
+      "kcal": 5,
+      "protein": 0,
+      "volume": 0.05,
+      "price": 1,
+      "mood": 2,
+      "minutes": 3,
+      "source": "store",
+      "tags": [
+        "drink"
+      ],
+      "effect": "+10 energy now; drunk after 4 PM it lowers sleep quality by 0.15 (guess)"
+    },
+    {
+      "id": "water_gallon",
+      "name": "Gallon Jug of Water",
+      "kcal": 0,
+      "protein": 0,
+      "volume": 0.3,
+      "price": 1,
+      "mood": 0,
+      "minutes": 5,
+      "source": "store",
+      "tags": [
+        "drink",
+        "comedy"
+      ],
+      "note": "Pure gym-bro accessory. Carrying it is a cosmetic."
+    }
+  ],
+  "chicken_math": {
+    "notes": "How many plain boiled chicken breasts (31 g protein, 165 kcal each) a character needs per in-game day. Protein target = 2.0 g per kg bodyweight (sim-core PROTEIN_G_PER_KG). kcal targets use sim-core TDEE = 30 kcal x kg + training. Rounded up. stomach_fulls = breasts x 0.10 volume against an unstretched stomach (1.0).",
+    "rows": [
+      {
+        "bodyweight_kg": 60,
+        "protein_target_g": 120,
+        "breasts_for_protein": 4,
+        "breasts_for_bulk_kcal_alone": 14,
+        "breasts_for_dirty_bulk_kcal_alone": 19,
+        "stomach_fulls_dirty_bulk": 1.9
+      },
+      {
+        "bodyweight_kg": 70,
+        "protein_target_g": 140,
+        "breasts_for_protein": 5,
+        "breasts_for_bulk_kcal_alone": 16,
+        "breasts_for_dirty_bulk_kcal_alone": 20,
+        "stomach_fulls_dirty_bulk": 2.0
+      },
+      {
+        "bodyweight_kg": 80,
+        "protein_target_g": 160,
+        "breasts_for_protein": 6,
+        "breasts_for_bulk_kcal_alone": 18,
+        "breasts_for_dirty_bulk_kcal_alone": 22,
+        "stomach_fulls_dirty_bulk": 2.2
+      },
+      {
+        "bodyweight_kg": 90,
+        "protein_target_g": 180,
+        "breasts_for_protein": 6,
+        "breasts_for_bulk_kcal_alone": 20,
+        "breasts_for_dirty_bulk_kcal_alone": 24,
+        "stomach_fulls_dirty_bulk": 2.4
+      },
+      {
+        "bodyweight_kg": 100,
+        "protein_target_g": 200,
+        "breasts_for_protein": 7,
+        "breasts_for_bulk_kcal_alone": 22,
+        "breasts_for_dirty_bulk_kcal_alone": 26,
+        "stomach_fulls_dirty_bulk": 2.6
+      }
+    ],
+    "design_takeaway": "Chicken alone hits protein easily (4 to 7 breasts) but cannot fill a bulk's calories without 15+ breasts, which overflows the stomach and triggers the gag/meat-sweats jokes. Players learn to add rice, oats or mass gainer. That is the intended lesson and the punchline."
+  },
+  "sample_days": [
+    {
+      "id": "starter_maintain",
+      "label": "Starter day (maintain, 65 kg)",
+      "foods": {
+        "oats_pb": 1,
+        "boiled_chicken": 3,
+        "rice_bowl": 2,
+        "protein_shake": 1,
+        "banana": 1
+      },
+      "approx_kcal": 2100,
+      "approx_protein": 155,
+      "minutes": 58,
+      "money": 18
+    },
+    {
+      "id": "clean_bulk",
+      "label": "Clean bulk (75 kg)",
+      "foods": {
+        "oats_pb": 1,
+        "chicken_rice_box": 3,
+        "eggs_6": 1,
+        "protein_shake": 2,
+        "pb_sandwich": 1
+      },
+      "approx_kcal": 3590,
+      "approx_protein": 271,
+      "minutes": 76,
+      "money": 26
+    },
+    {
+      "id": "dirty_bulk",
+      "label": "Dirty bulk (80 kg)",
+      "foods": {
+        "cereal_mixing_bowl": 1,
+        "family_pizza": 1,
+        "mass_gainer": 1,
+        "boiled_chicken": 4
+      },
+      "approx_kcal": 5210,
+      "approx_protein": 299,
+      "minutes": 75,
+      "money": 39
+    },
+    {
+      "id": "cut",
+      "label": "Cut (78 kg)",
+      "foods": {
+        "greek_yogurt": 1,
+        "boiled_chicken": 4,
+        "salad": 2,
+        "tuna_can": 1,
+        "rice_cakes": 2,
+        "black_coffee": 2
+      },
+      "approx_kcal": 1400,
+      "approx_protein": 191,
+      "minutes": 66,
+      "money": 27
+    }
+  ]
+}

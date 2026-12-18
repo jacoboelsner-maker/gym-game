@@ -1,0 +1,11 @@
+id,name,min_avg_muscle,target_day,target_hours,blurb
+fresh_meat,Fresh Meat,0.0,1,0,Brand new. Smells like a fresh gym membership.
+noodle,Noodle With Potential,0.1,4,1.5,Something is happening under there. Probably.
+gym_goblin,Gym Goblin,0.17,9,4,You live here now. You know where the good dumbbells are hidden.
+swole_ish,Swole-ish,0.25,17,7,T-shirts are getting tight in the good places.
+certified_lifter,Certified Lifter,0.34,29,12,Clearly athletic. Strangers ask if you lift. You say 'a bit'.
+protein_shake,Walking Protein Shake,0.44,44,18,You rattle when you walk. It's the tubs in your bag.
+door_frame,Door Frame Destroyer,0.54,63,26,You enter rooms sideways now. Out of necessity.
+human_fridge,Human Refrigerator,0.62,88,37,Two-door model. Ice dispenser not included.
+gym_legend,Gym Legend,0.7,120,50,Elite physique. They'll name a squat rack after you.
+mass_monster,Mythical Mass Monster,0.85,200,85,Endgame. Scientists want to study you. Airlines want to charge you for two seats.

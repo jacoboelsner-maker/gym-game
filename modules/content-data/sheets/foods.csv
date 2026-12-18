@@ -1,0 +1,24 @@
+id,name,kcal,protein,volume,price,mood,minutes,source,tags
+boiled_chicken,"Boiled Chicken Breast (plain, sad)",165,31,0.1,3,-2,8,store,chicken bulk
+chicken_bucket,Bucket of Boiled Chicken (12 breasts),1980,372,1.1,30,-10,45,store,chicken bulk comedy
+rice_bowl,Rice Bowl,400,8,0.2,2,1,10,store,bulk
+protein_shake,Protein Shake,150,25,0.08,2,0,3,store,supplement
+mass_gainer,Mass Gainer (2 scoops of regret),1250,50,0.35,6,-1,5,store,bulk supplement
+oats_pb,Oats with Peanut Butter,550,20,0.18,2,3,10,store,bulk
+salad,Side Salad,80,3,0.15,3,0,8,store,cut
+burger,Double Cheeseburger,750,40,0.25,8,8,10,takeout,cheat
+chicken_100g,100 g Boiled Chicken (portion),165,31,0.08,2,-1,5,store,chicken
+seasoned_chicken,Chicken That Has Met a Spice,190,31,0.1,4,2,8,meal_prep,chicken bulk
+chicken_rice_box,"Meal Prep Box (chicken, rice, one broccoli)",620,50,0.3,5,1,15,meal_prep,chicken bulk
+eggs_6,"Six Eggs, Scrambled Angrily",430,36,0.18,3,2,10,store,bulk
+raw_eggs,Raw Egg Shot (old-school),210,18,0.08,2,-4,2,store,comedy
+greek_yogurt,Tub of Greek Yogurt,300,30,0.15,3,1,5,store,cut bulk
+tuna_can,"Can of Tuna, Eaten Over the Sink",130,29,0.07,2,-3,3,store,cut
+steak,Big Steak,700,62,0.25,14,6,15,meal_prep,bulk
+banana,Banana (pre-workout),105,1,0.05,1,1,1,store,snack
+pb_sandwich,PB&J Sandwich,450,15,0.15,2,4,5,store,bulk snack
+family_pizza,Family Pizza (for one),2400,100,0.9,18,12,30,takeout,cheat dirty_bulk comedy
+cereal_mixing_bowl,Cereal in a Mixing Bowl,900,25,0.35,3,6,8,store,dirty_bulk
+rice_cakes,Rice Cakes (sadness discs),70,1,0.06,1,-1,2,store,cut comedy
+black_coffee,Black Coffee,5,0,0.05,1,2,3,store,drink
+water_gallon,Gallon Jug of Water,0,0,0.3,1,0,5,store,drink comedy

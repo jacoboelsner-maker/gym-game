@@ -24,6 +24,12 @@ character is a blob drawn from shapes that grow as you train.
 - Press **R** to rack the bar (end the set). A failed rep ends the set on its own.
 - Eat, pick a diet phase (Maintain, Bulk, Dirty Bulk, Cut), and sleep to grow.
   Muscle only grows overnight, and only as much as your protein, calories and sleep allow.
+- **The day is a budget.** You wake at 7 AM. Every set and meal costs 30 minutes, a nap 1.5 h,
+  a work shift 4 h. The top-left shows hours and sets left before 11 PM bedtime.
+  Press **N** (or "I'm done: go to bed") to end your day. Going to bed early means more sleep and
+  more growth. Stay up past 2 AM and you pass out on the spot (bad sleep).
+- **Co-op rule:** the day only flips when every player is in bed. Click "Toggle fake co-op crew"
+  to add 3 bots, go to bed, and watch it wait for them ("Waiting on Dave...").
 - **Auto-train** runs 3 sets with a simulated player, handy for skipping ahead.
 - The game auto-loads your save on start. Click **Save** to keep progress.
 
@@ -42,6 +48,7 @@ It checks the minigame, growth, bulking, plateaus, save/load, and prints a
 |---|---|
 | `core/gym_sim.gd` | `GymSim`: the whole sim. No nodes, no art. This is what other modules use. |
 | `core/gs_rep_minigame.gd` | `GSRepMinigame`: one rep's timing logic (brace, lift, lower). UI-free. |
+| `core/gs_day_flow.gd` | `GSDayFlow`: flips the day only when every player is done. Glue for coop-net. |
 | `core/gs_data.gd` | `GSData`: lifts, muscle groups, foods, diet phases. Edit numbers here. |
 | `demo/` | The playable test scene with placeholder art. Throwaway. |
 | `tests/` | Headless tests and a screenshot script. |
@@ -67,7 +74,29 @@ Class names are prefixed `GS`/`GymSim` so they won't clash when folders merge.
 - Bulking streaks stretch the stomach (fits more chicken over time). Chicken gets a running
   lifetime count for jokes and achievements.
 
-**Time**: `sleep(hours, quality 0..1) -> overnight report`, `pass_time(hours)`
+**Day clock and action budget**
+- Clock: `hour` (7.0 = 7 AM, 25.0 = 1 AM the same "day"), `clock_text()` -> "9:30 PM",
+  `hours_left_today()` (until the 2 AM pass-out), `hours_until_bedtime()` (until 11 PM),
+  `actions_left("set")`. Signal `clock_changed(hour, hours_left)`.
+- Costs live in `GymSim.ACTIVITY_HOURS` (set, meal, nap, shop_trip, job_shift, cardio, posing, cook, hang_out).
+- Other modules spend time with `do_activity(id, hours := -1)`, e.g. the shop calls
+  `sim.do_activity("shop_trip")`. Check first with `can_do(id)` -> `{ok, reason, hours, hours_left}`.
+  `start_set` and `eat` already check and spend time themselves.
+- `set_done_for_day(true/false)`: into bed / back up (not after passing out). Signal `done_for_day_changed(done)`.
+- `end_day()`: sleep from your bedtime until 7 AM, then overnight growth. Returns the report.
+  Don't call it yourself if a `GSDayFlow` or coop-net is managing the day.
+- `bed_quality` (0..1) is for the shop to raise with better beds.
+
+**Co-op day flip ("the day doesn't flip until everyone is done")**
+- Online, with coop-net: once per client, `GSDayFlow.bind_coop_net(coop_net, my_sim)`. It sends
+  `set_day_done(done)` to coop-net when you go to bed or get up, and runs `my_sim.end_day()` on
+  coop-net's `day_flipped`. coop-net keeps the flags and decides when to flip.
+- HUD done button: connect `UiBus.day_done_requested` to `my_sim.set_done_for_day`.
+- Offline / tests: `var flow := GSDayFlow.new()`, `flow.add_player(id, sim)` for each player.
+  It flips once all are done. Signals `waiting_changed(done, total, waiting_on)` and `day_flipped(day, reports)`.
+  Each player sleeps from their own bedtime, so the early sleeper still gets their full night.
+
+**Low-level time**: `sleep(hours, quality 0..1) -> overnight report`, `pass_time(hours)`
 
 **Body output** (for the morphing module): `get_body_snapshot()` returns
 `{muscle: {group: 0..1}, pump: {group: 0..1}, body_fat 0..1, body_fat_pct, bloat 0..1, bodyweight_kg, chicken_total}`.
@@ -80,7 +109,7 @@ Listen to the `body_changed(snapshot)` signal instead of polling.
 `plateau_detected(lift, hint)`, `injured(muscle, days)`, `food_eaten`, `comedy_event(id, text)`,
 `day_started(day, report)`, `body_changed(snapshot)`.
 `comedy_event` ids so far: `failed_rep`, `dropped_weight`, `too_full_to_lift`, `stomach_refuses`,
-`meat_sweats`, `cluck`, `food_coma`, `chicken_100`, `dirty_bulk_start`, `bulk_week`.
+`meat_sweats`, `cluck`, `food_coma`, `chicken_100`, `dirty_bulk_start`, `bulk_week`, `passed_out`, `late_nap`.
 Hook ragdolls, sounds and VO to these.
 
 ## How the sim works (short)
@@ -100,4 +129,5 @@ All numbers are first guesses. The biggest ones:
   may be too fast. Constants are at the top of `core/gym_sim.gd`.
 - Lift numbers (starting and elite 1RMs) and food values in `core/gs_data.gd`.
 - Minigame timing windows at the top of `core/gs_rep_minigame.gd`.
+- Day length and activity costs: about 16 sets plus meals fit in a day. Energy runs low by late evening.
 - Only 8 lifts so far (no cardio yet), no supplements or vices yet, no spotter.

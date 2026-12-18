@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://blohndulf361b"
+
+[deps]
+
+files=["res://modules/content-data/output/pacing_tryhard.real.translation", "res://modules/content-data/output/pacing_tryhard.avg.translation", "res://modules/content-data/output/pacing_tryhard.chest.translation", "res://modules/content-data/output/pacing_tryhard.quads.translation", "res://modules/content-data/output/pacing_tryhard.body.translation", "res://modules/content-data/output/pacing_tryhard.bodyweight.translation", "res://modules/content-data/output/pacing_tryhard.bench.translation", "res://modules/content-data/output/pacing_tryhard.squat.translation", "res://modules/content-data/output/pacing_tryhard.deadlift.translation", "res://modules/content-data/output/pacing_tryhard.bench.translation", "res://modules/content-data/output/pacing_tryhard.squat.translation", "res://modules/content-data/output/pacing_tryhard.deadlift.translation"]
+
+source_file="res://modules/content-data/output/pacing_tryhard.csv"
+dest_files=["res://modules/content-data/output/pacing_tryhard.real.translation", "res://modules/content-data/output/pacing_tryhard.avg.translation", "res://modules/content-data/output/pacing_tryhard.chest.translation", "res://modules/content-data/output/pacing_tryhard.quads.translation", "res://modules/content-data/output/pacing_tryhard.body.translation", "res://modules/content-data/output/pacing_tryhard.bodyweight.translation", "res://modules/content-data/output/pacing_tryhard.bench.translation", "res://modules/content-data/output/pacing_tryhard.squat.translation", "res://modules/content-data/output/pacing_tryhard.deadlift.translation", "res://modules/content-data/output/pacing_tryhard.bench.translation", "res://modules/content-data/output/pacing_tryhard.squat.translation", "res://modules/content-data/output/pacing_tryhard.deadlift.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

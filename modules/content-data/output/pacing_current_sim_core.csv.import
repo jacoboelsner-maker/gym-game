@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://f2xewodhc2r7"
+
+[deps]
+
+files=["res://modules/content-data/output/pacing_current_sim_core.real.translation", "res://modules/content-data/output/pacing_current_sim_core.avg.translation", "res://modules/content-data/output/pacing_current_sim_core.chest.translation", "res://modules/content-data/output/pacing_current_sim_core.quads.translation", "res://modules/content-data/output/pacing_current_sim_core.body.translation", "res://modules/content-data/output/pacing_current_sim_core.bodyweight.translation", "res://modules/content-data/output/pacing_current_sim_core.bench.translation", "res://modules/content-data/output/pacing_current_sim_core.squat.translation", "res://modules/content-data/output/pacing_current_sim_core.deadlift.translation", "res://modules/content-data/output/pacing_current_sim_core.bench.translation", "res://modules/content-data/output/pacing_current_sim_core.squat.translation", "res://modules/content-data/output/pacing_current_sim_core.deadlift.translation"]
+
+source_file="res://modules/content-data/output/pacing_current_sim_core.csv"
+dest_files=["res://modules/content-data/output/pacing_current_sim_core.real.translation", "res://modules/content-data/output/pacing_current_sim_core.avg.translation", "res://modules/content-data/output/pacing_current_sim_core.chest.translation", "res://modules/content-data/output/pacing_current_sim_core.quads.translation", "res://modules/content-data/output/pacing_current_sim_core.body.translation", "res://modules/content-data/output/pacing_current_sim_core.bodyweight.translation", "res://modules/content-data/output/pacing_current_sim_core.bench.translation", "res://modules/content-data/output/pacing_current_sim_core.squat.translation", "res://modules/content-data/output/pacing_current_sim_core.deadlift.translation", "res://modules/content-data/output/pacing_current_sim_core.bench.translation", "res://modules/content-data/output/pacing_current_sim_core.squat.translation", "res://modules/content-data/output/pacing_current_sim_core.deadlift.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

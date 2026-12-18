@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://0mbhi2to7jqm"
+
+[deps]
+
+files=["res://modules/content-data/sheets/milestones.id.translation", "res://modules/content-data/sheets/milestones.name.translation", "res://modules/content-data/sheets/milestones.lift.translation", "res://modules/content-data/sheets/milestones.kg.translation", "res://modules/content-data/sheets/milestones.target.translation", "res://modules/content-data/sheets/milestones.target.translation", "res://modules/content-data/sheets/milestones.money.translation", "res://modules/content-data/sheets/milestones.title.translation"]
+
+source_file="res://modules/content-data/sheets/milestones.csv"
+dest_files=["res://modules/content-data/sheets/milestones.id.translation", "res://modules/content-data/sheets/milestones.name.translation", "res://modules/content-data/sheets/milestones.lift.translation", "res://modules/content-data/sheets/milestones.kg.translation", "res://modules/content-data/sheets/milestones.target.translation", "res://modules/content-data/sheets/milestones.target.translation", "res://modules/content-data/sheets/milestones.money.translation", "res://modules/content-data/sheets/milestones.title.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

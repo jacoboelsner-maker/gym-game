@@ -1,0 +1,227 @@
+{
+  "version": 1,
+  "notes": [
+    "Body stage = named physique rank. Driven by avg_muscle = sim-core average_muscle_mass() (0..1, a new character starts at 0.05).",
+    "Stages only go up (a short detrain does not demote you). Guess: keep the best stage reached.",
+    "target_day and target_hours are the pacing goals the progression curve is tuned to (1 in-game day ~ 25 real minutes, a guess from the design doc).",
+    "fat_tags add a second word from body fat % so the title reads like 'Gym Goblin (Fluffy)'.",
+    "unlocks use placeholder ids: pose:<id> for mirror-posing, npc_reaction:<id> for the NPC module, title:<id> for the HUD.",
+    "All thresholds and names are guesses."
+  ],
+  "stages": [
+    {
+      "id": "fresh_meat",
+      "name": "Fresh Meat",
+      "min_avg_muscle": 0.0,
+      "target_day": 1,
+      "target_hours": 0,
+      "blurb": "Brand new. Smells like a fresh gym membership.",
+      "unlocks": [
+        "pose:front_relaxed",
+        "title:fresh_meat"
+      ],
+      "npc_reaction": "npc_reaction:ignore"
+    },
+    {
+      "id": "noodle",
+      "name": "Noodle With Potential",
+      "min_avg_muscle": 0.1,
+      "target_day": 4,
+      "target_hours": 1.5,
+      "blurb": "Something is happening under there. Probably.",
+      "unlocks": [
+        "pose:double_bicep_attempt",
+        "title:noodle"
+      ],
+      "npc_reaction": "npc_reaction:polite_nod"
+    },
+    {
+      "id": "gym_goblin",
+      "name": "Gym Goblin",
+      "min_avg_muscle": 0.17,
+      "target_day": 9,
+      "target_hours": 4,
+      "blurb": "You live here now. You know where the good dumbbells are hidden.",
+      "unlocks": [
+        "pose:front_lat_spread",
+        "title:gym_goblin"
+      ],
+      "npc_reaction": "npc_reaction:advice_guy_targets_you"
+    },
+    {
+      "id": "swole_ish",
+      "name": "Swole-ish",
+      "min_avg_muscle": 0.25,
+      "target_day": 17,
+      "target_hours": 7,
+      "blurb": "T-shirts are getting tight in the good places.",
+      "unlocks": [
+        "pose:side_chest",
+        "title:swole_ish",
+        "clothes_fit:tight_tee"
+      ],
+      "npc_reaction": "npc_reaction:double_take"
+    },
+    {
+      "id": "certified_lifter",
+      "name": "Certified Lifter",
+      "min_avg_muscle": 0.34,
+      "target_day": 29,
+      "target_hours": 12,
+      "blurb": "Clearly athletic. Strangers ask if you lift. You say 'a bit'.",
+      "unlocks": [
+        "pose:back_double_bicep",
+        "title:certified_lifter"
+      ],
+      "npc_reaction": "npc_reaction:asks_for_spot"
+    },
+    {
+      "id": "protein_shake",
+      "name": "Walking Protein Shake",
+      "min_avg_muscle": 0.44,
+      "target_day": 44,
+      "target_hours": 18,
+      "blurb": "You rattle when you walk. It's the tubs in your bag.",
+      "unlocks": [
+        "pose:most_muscular",
+        "title:walking_protein_shake"
+      ],
+      "npc_reaction": "npc_reaction:influencer_films_you"
+    },
+    {
+      "id": "door_frame",
+      "name": "Door Frame Destroyer",
+      "min_avg_muscle": 0.54,
+      "target_day": 63,
+      "target_hours": 26,
+      "blurb": "You enter rooms sideways now. Out of necessity.",
+      "unlocks": [
+        "pose:side_tricep",
+        "title:door_frame_destroyer",
+        "chaos:door_squeeze"
+      ],
+      "npc_reaction": "npc_reaction:mirror_hog_moves_aside"
+    },
+    {
+      "id": "human_fridge",
+      "name": "Human Refrigerator",
+      "min_avg_muscle": 0.62,
+      "target_day": 88,
+      "target_hours": 37,
+      "blurb": "Two-door model. Ice dispenser not included.",
+      "unlocks": [
+        "pose:abs_and_thigh",
+        "title:human_refrigerator"
+      ],
+      "npc_reaction": "npc_reaction:crowd_gathers"
+    },
+    {
+      "id": "gym_legend",
+      "name": "Gym Legend",
+      "min_avg_muscle": 0.7,
+      "target_day": 120,
+      "target_hours": 50,
+      "blurb": "Elite physique. They'll name a squat rack after you.",
+      "unlocks": [
+        "pose:victory_posedown",
+        "title:gym_legend",
+        "decor:legend_portrait"
+      ],
+      "npc_reaction": "npc_reaction:npcs_applaud"
+    },
+    {
+      "id": "mass_monster",
+      "name": "Mythical Mass Monster",
+      "min_avg_muscle": 0.85,
+      "target_day": 200,
+      "target_hours": 85,
+      "blurb": "Endgame. Scientists want to study you. Airlines want to charge you for two seats.",
+      "unlocks": [
+        "pose:earthquake_flex",
+        "title:mass_monster"
+      ],
+      "npc_reaction": "npc_reaction:npcs_flee"
+    }
+  ],
+  "fat_tags": [
+    {
+      "id": "shredded",
+      "label": "Shredded",
+      "max_body_fat_pct": 8.0,
+      "note": "Abs on abs. Also: low energy, weaker lifts, cranky (health guardrail)."
+    },
+    {
+      "id": "lean",
+      "label": "Lean",
+      "max_body_fat_pct": 13.0
+    },
+    {
+      "id": "normal",
+      "label": "",
+      "max_body_fat_pct": 19.0
+    },
+    {
+      "id": "fluffy",
+      "label": "Fluffy",
+      "max_body_fat_pct": 26.0
+    },
+    {
+      "id": "bulking_season",
+      "label": "Bulking Season",
+      "max_body_fat_pct": 33.0
+    },
+    {
+      "id": "load_bearing",
+      "label": "Load-Bearing",
+      "max_body_fat_pct": 100.0
+    }
+  ],
+  "special_titles": [
+    {
+      "id": "dad_bod",
+      "name": "Certified Dad Bod",
+      "when": {
+        "max_avg_muscle": 0.25,
+        "min_body_fat_pct": 27.0
+      }
+    },
+    {
+      "id": "strongman_mode",
+      "name": "Strongman Mode",
+      "when": {
+        "min_avg_muscle": 0.55,
+        "min_body_fat_pct": 25.0
+      }
+    },
+    {
+      "id": "stage_ready",
+      "name": "Stage Ready",
+      "when": {
+        "min_avg_muscle": 0.5,
+        "max_body_fat_pct": 9.0
+      }
+    },
+    {
+      "id": "skipped_legs",
+      "name": "Skipped Leg Day",
+      "when": {
+        "upper_minus_lower_muscle": 0.2
+      },
+      "note": "upper = avg(chest, shoulders, arms, back), lower = avg(quads, hamstrings, glutes, calves)"
+    },
+    {
+      "id": "all_legs",
+      "name": "Thunder Thighs, Twig Arms",
+      "when": {
+        "lower_minus_upper_muscle": 0.2
+      }
+    },
+    {
+      "id": "chicken_person",
+      "name": "Part Chicken",
+      "when": {
+        "min_chicken_total": 1000
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://j6h6k203g2qp"
+
+[deps]
+
+files=["res://modules/content-data/output/pacing_decent.real.translation", "res://modules/content-data/output/pacing_decent.avg.translation", "res://modules/content-data/output/pacing_decent.chest.translation", "res://modules/content-data/output/pacing_decent.quads.translation", "res://modules/content-data/output/pacing_decent.body.translation", "res://modules/content-data/output/pacing_decent.bodyweight.translation", "res://modules/content-data/output/pacing_decent.bench.translation", "res://modules/content-data/output/pacing_decent.squat.translation", "res://modules/content-data/output/pacing_decent.deadlift.translation", "res://modules/content-data/output/pacing_decent.bench.translation", "res://modules/content-data/output/pacing_decent.squat.translation", "res://modules/content-data/output/pacing_decent.deadlift.translation"]
+
+source_file="res://modules/content-data/output/pacing_decent.csv"
+dest_files=["res://modules/content-data/output/pacing_decent.real.translation", "res://modules/content-data/output/pacing_decent.avg.translation", "res://modules/content-data/output/pacing_decent.chest.translation", "res://modules/content-data/output/pacing_decent.quads.translation", "res://modules/content-data/output/pacing_decent.body.translation", "res://modules/content-data/output/pacing_decent.bodyweight.translation", "res://modules/content-data/output/pacing_decent.bench.translation", "res://modules/content-data/output/pacing_decent.squat.translation", "res://modules/content-data/output/pacing_decent.deadlift.translation", "res://modules/content-data/output/pacing_decent.bench.translation", "res://modules/content-data/output/pacing_decent.squat.translation", "res://modules/content-data/output/pacing_decent.deadlift.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

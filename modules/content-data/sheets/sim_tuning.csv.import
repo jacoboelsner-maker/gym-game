@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://c3y65mgf435ph"
+
+[deps]
+
+files=["res://modules/content-data/sheets/sim_tuning.proposed.translation", "res://modules/content-data/sheets/sim_tuning.current.translation"]
+
+source_file="res://modules/content-data/sheets/sim_tuning.csv"
+dest_files=["res://modules/content-data/sheets/sim_tuning.proposed.translation", "res://modules/content-data/sheets/sim_tuning.current.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

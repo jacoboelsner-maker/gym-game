@@ -22,6 +22,10 @@ func _init() -> void:
 	test_bulk()
 	print("== Plateau near genetic ceiling ==")
 	test_plateau()
+	print("== Day clock and action budget ==")
+	test_day_clock()
+	print("== Co-op day flip waits for everyone ==")
+	test_day_flow()
 	print("== Save / load ==")
 	test_save_load()
 	print("== Pacing: 60 in-game days, push/pull/legs, decent player ==")
@@ -162,19 +166,17 @@ func pacing_sim() -> void:
 				var w := snappedf(s.base_1rm(lid) * 0.72, 2.5)
 				w = maxf(w, float(GSData.lift(lid)["bar"]))
 				s.auto_set(lid, w, 10, 0.7)
-		# Eat roughly to target with lots of chicken.
-		var guard := 0
-		while s.protein_today < s.protein_target() and guard < 20:
-			s.pass_time(1.5)
-			s.eat("boiled_chicken", 2)
-			guard += 1
-		guard = 0
-		while s.kcal_today < s.kcal_target() and guard < 20:
-			s.pass_time(1.0)
-			s.eat("rice_bowl", 1)
-			s.eat("oats_pb", 1)
-			guard += 1
-		s.sleep(8.0, 0.8)
+		# 4 meals, sized to hit protein then calories (lots of chicken).
+		for meal in range(4):
+			var need_p := s.protein_target() - s.protein_today
+			if need_p > 0.0:
+				s.eat("boiled_chicken", clampi(int(ceil(need_p / 31.0 / (4 - meal))), 1, 4))
+			var need_k := s.kcal_target() - s.kcal_today
+			if need_k > 0.0:
+				s.eat("oats_pb", clampi(int(ceil(need_k / 550.0 / (4 - meal))), 1, 3))
+		check_once(s.hours_left_today() > 0.0, "bot day fits in the clock")
+		s.set_done_for_day(true)
+		s.end_day()
 		if d == 2 or d == 9 or d == 29 or d == 59:
 			var snap := s.get_body_snapshot()
 			print("    day %2d  chest %.2f  quads %.2f  arms %.2f  bf %.1f%%  bw %.1fkg  bench %.0f  squat %.0f  dead %.0f" % [
@@ -207,3 +209,95 @@ func test_plateau() -> void:
 	check(hits.size() >= 1, "plateau detected for a maxed lifter (%d)" % hits.size())
 	if hits.size() > 0:
 		print("    hint: ", hits[0])
+
+
+var _once := {}
+
+func check_once(cond: bool, msg: String) -> void:
+	if not cond and not _once.has(msg):
+		_once[msg] = true
+		check(false, msg)
+
+
+func test_day_clock() -> void:
+	var s := GymSim.new()
+	s.rng.seed = 11
+	check(s.clock_text() == "7:00 AM", "day starts 7:00 AM (%s)" % s.clock_text())
+	check(s.actions_left("set") == 38, "38 half-hour sets fit before 2 AM (%d)" % s.actions_left("set"))
+	s.auto_set("bench", 30.0, 8)
+	check(is_equal_approx(s.hour, 7.5), "a set moves the clock 30 min (%s)" % s.clock_text())
+	s.eat("boiled_chicken", 5)
+	check(is_equal_approx(s.hour, 8.0), "a meal (5 breasts) costs 30 min")
+	check(s.do_activity("job_shift")["ok"], "job shift allowed")
+	check(is_equal_approx(s.hour, 12.0), "job shift took 4 hours")
+	check(s.do_activity("nap")["ok"] and is_equal_approx(s.hour, 13.5), "nap takes 1.5 hours")
+	# Stay up until passing out.
+	var events := []
+	s.comedy_event.connect(func(id, _t): events.append(id))
+	var guard := 0
+	while s.can_do("hang_out")["ok"] and guard < 50:
+		s.do_activity("hang_out")  # gaming with the crew until 2 AM
+		guard += 1
+	check(s.done_for_day and s.passed_out, "passed out at 2 AM")
+	check("passed_out" in events, "pass-out comedy event")
+	check(not s.start_set("bench", 30.0)["ok"], "can't lift while in bed")
+	check(not s.eat("boiled_chicken")["ok"], "can't eat while in bed")
+	check(not s.set_done_for_day(false), "can't un-pass-out")
+	var rep := s.end_day()
+	check(s.day == 2 and s.clock_text() == "7:00 AM" and not s.done_for_day, "new day at 7 AM")
+	check(rep["slept_hours"] <= 5.5, "passing out = short sleep (%.1f h)" % rep["slept_hours"])
+	# Early bedtime = long sleep
+	s.pass_time(14.0)  # 9 PM
+	s.set_done_for_day(true)
+	check(is_equal_approx(s.expected_sleep_hours(), 10.0), "bed at 9 PM -> 10 h sleep")
+
+
+func test_day_flow() -> void:
+	var flow := GSDayFlow.new()
+	var a := GymSim.new()
+	var b := GymSim.new()
+	var c := GymSim.new()
+	flow.add_player("jacob", a)
+	flow.add_player("dave", b)
+	flow.add_player("mike", c)
+	var flips := []
+	flow.day_flipped.connect(func(d, _r): flips.append(d))
+	a.pass_time(14.0)   # 9 PM
+	a.set_done_for_day(true)
+	b.pass_time(16.0)   # 11 PM
+	b.set_done_for_day(true)
+	check(flips.is_empty() and a.day == 1, "no flip while one player is still up")
+	check(flow.waiting_on() == ["mike"], "waiting on mike")
+	c.pass_time(17.0)   # midnight
+	check(c.can_do("set")["ok"], "late player can still act")
+	check(a.hours_left_today() == 0.0, "player in bed has no actions")
+	c.set_done_for_day(true)
+	check(flips.size() == 1 and a.day == 2 and b.day == 2 and c.day == 2, "flip once everyone is done")
+	check(a.hour == GymSim.WAKE_HOUR, "everyone wakes at 7 AM")
+	# Getting back out of bed cancels being done.
+	a.set_done_for_day(true)
+	b.set_done_for_day(true)
+	a.set_done_for_day(false)
+	c.set_done_for_day(true)
+	check(flips.size() == 1, "getting out of bed blocks the flip")
+	flow.remove_player("jacob")
+	check(flips.size() == 2, "last holdout leaving flips the day")
+	# coop-net glue with a fake net object
+	var net := FakeNet.new()
+	var me := GymSim.new()
+	GSDayFlow.bind_coop_net(net, me)
+	me.set_done_for_day(true)
+	check(net.last_done == true, "done forwarded to coop-net")
+	net.day_flipped.emit(2)
+	check(me.day == 2 and not me.done_for_day, "coop-net day_flipped runs end_day")
+	check(net.calls == 1, "flip does not re-send done to coop-net (%d calls)" % net.calls)
+
+
+class FakeNet:
+	extends RefCounted
+	signal day_flipped(day: int)
+	var last_done := false
+	var calls := 0
+	func set_day_done(done: bool) -> void:
+		last_done = done
+		calls += 1

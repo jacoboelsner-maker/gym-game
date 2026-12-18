@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://vy2twmiveuq3"
+
+[deps]
+
+files=["res://modules/content-data/sheets/target_curves.real.translation", "res://modules/content-data/sheets/target_curves.avg.translation", "res://modules/content-data/sheets/target_curves.body.translation", "res://modules/content-data/sheets/target_curves.bench.translation", "res://modules/content-data/sheets/target_curves.squat.translation", "res://modules/content-data/sheets/target_curves.deadlift.translation"]
+
+source_file="res://modules/content-data/sheets/target_curves.csv"
+dest_files=["res://modules/content-data/sheets/target_curves.real.translation", "res://modules/content-data/sheets/target_curves.avg.translation", "res://modules/content-data/sheets/target_curves.body.translation", "res://modules/content-data/sheets/target_curves.bench.translation", "res://modules/content-data/sheets/target_curves.squat.translation", "res://modules/content-data/sheets/target_curves.deadlift.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

@@ -1,0 +1,198 @@
+{
+  "version": 1,
+  "notes": [
+    "Every number here is a first guess (marked guess in the README). Tune in playtests.",
+    "ids match sim-core GSData.LIFTS where they already exist (squat, bench, deadlift, ohp, row, curl, leg_press, calf_raise) and the shop's 'exercise:<id>' unlocks.",
+    "muscles: muscle group -> share of the stimulus, same 9 groups as sim-core. body-morph's forearms and neck are derived, see muscle_groups.json.",
+    "base_1rm: what a brand-new character lifts. elite_1rm: a maxed-out character. Loads in kg, total on the bar or machine.",
+    "minutes_per_set: in-game clock cost of one working set including rest (day clock). Warm-up is a separate action.",
+    "energy_per_set: energy (0..100) spent per set at full effort. Day clock and energy are the two daily limits.",
+    "load_mode 'bodyweight_plus' (pull_up, dip): load = bodyweight + added weight. sim-core does not support this yet.",
+    "rhythm: hint for the rep minigame. 'fast' = short lift bar, 'slow' = long, 'grind' = heavy wobble."
+  ],
+  "exercises": [
+    {
+      "id": "bench", "name": "Bench Press", "gym_name": "The Monday Special",
+      "category": "compound", "equipment": "milk_crate_bench",
+      "muscles": {"chest": 1.0, "shoulders": 0.5, "arms": 0.5},
+      "base_1rm": 45.0, "elite_1rm": 200.0, "bar": 20.0, "plate_club": true,
+      "minutes_per_set": 10, "energy_per_set": 4.0, "rhythm": "grind", "unlocked_at_start": true,
+      "flavor": "Every gym's first question. Every gym's only question.",
+      "fail_lines": [
+        "The bar sinks to your chest and stays there. You live here now.",
+        "You do the roll of shame. The milk crates judge you.",
+        "Bar pinned. You make a sound like a deflating airbed."
+      ]
+    },
+    {
+      "id": "squat", "name": "Back Squat", "gym_name": "Ass to Grass",
+      "category": "compound", "equipment": "rusty_barbell",
+      "muscles": {"quads": 1.0, "glutes": 0.8, "hamstrings": 0.3, "core": 0.4, "back": 0.2},
+      "base_1rm": 60.0, "elite_1rm": 260.0, "bar": 20.0, "plate_club": true,
+      "minutes_per_set": 12, "energy_per_set": 6.0, "rhythm": "grind", "unlocked_at_start": true,
+      "flavor": "The king of lifts. Also the king of excuses.",
+      "fail_lines": [
+        "You go down. You do not come up. You sit in the hole and reflect.",
+        "Your knees file a formal complaint.",
+        "You dump the bar backwards. It rolls into the driveway."
+      ]
+    },
+    {
+      "id": "deadlift", "name": "Deadlift", "gym_name": "Pick Up the Heavy Thing",
+      "category": "compound", "equipment": "rusty_barbell",
+      "muscles": {"back": 1.0, "hamstrings": 0.8, "glutes": 0.8, "quads": 0.3, "core": 0.5},
+      "base_1rm": 70.0, "elite_1rm": 300.0, "bar": 20.0, "plate_club": true,
+      "minutes_per_set": 12, "energy_per_set": 7.0, "rhythm": "grind", "unlocked_at_start": true,
+      "flavor": "Grab it. Stand up. Put it down. Feel like a god.",
+      "fail_lines": [
+        "The bar leaves the floor by one molecule. That's it.",
+        "You pull so hard your hat falls off. The bar does not move.",
+        "Your face turns a colour not found in nature."
+      ]
+    },
+    {
+      "id": "ohp", "name": "Overhead Press", "gym_name": "Push the Ceiling",
+      "category": "compound", "equipment": "rusty_barbell",
+      "muscles": {"shoulders": 1.0, "arms": 0.5, "core": 0.3},
+      "base_1rm": 30.0, "elite_1rm": 120.0, "bar": 20.0, "plate_club": false,
+      "minutes_per_set": 10, "energy_per_set": 4.0, "rhythm": "grind", "unlocked_at_start": true,
+      "flavor": "The ceiling in the garage is 2.1 m. Be careful.",
+      "fail_lines": [
+        "It stalls at your nose. You stare at it cross-eyed.",
+        "You lean back so far it becomes a very bad bench press."
+      ]
+    },
+    {
+      "id": "row", "name": "Barbell Row", "gym_name": "Bent-Over Regret",
+      "category": "compound", "equipment": "rusty_barbell",
+      "muscles": {"back": 1.0, "arms": 0.5, "shoulders": 0.3},
+      "base_1rm": 40.0, "elite_1rm": 170.0, "bar": 20.0, "plate_club": false,
+      "minutes_per_set": 10, "energy_per_set": 4.5, "rhythm": "fast", "unlocked_at_start": true,
+      "flavor": "Builds a back so wide doorways get nervous.",
+      "fail_lines": [
+        "It turns into a deadlift. Then a shrug. Then a nap.",
+        "You row it to your belly button. Close enough? No."
+      ]
+    },
+    {
+      "id": "curl", "name": "Dumbbell Curl", "gym_name": "Gun Show Rehearsal",
+      "category": "isolation", "equipment": "dumbbell_set",
+      "muscles": {"arms": 1.0},
+      "base_1rm": 10.0, "elite_1rm": 45.0, "bar": 0.0, "plate_club": false,
+      "minutes_per_set": 7, "energy_per_set": 2.0, "rhythm": "fast", "unlocked_at_start": false,
+      "flavor": "Tickets to the gun show are free. Sitting through it is not.",
+      "fail_lines": [
+        "You swing your whole body. The dumbbell hits a stranger's feelings.",
+        "Half rep. You kiss your bicep anyway."
+      ]
+    },
+    {
+      "id": "lateral_raise", "name": "Lateral Raise", "gym_name": "Shoulder Boulder Flaps",
+      "category": "isolation", "equipment": "dumbbell_set",
+      "muscles": {"shoulders": 1.0},
+      "base_1rm": 6.0, "elite_1rm": 30.0, "bar": 0.0, "plate_club": false,
+      "minutes_per_set": 7, "energy_per_set": 1.5, "rhythm": "fast", "unlocked_at_start": false,
+      "flavor": "Flap like you mean it. You are trying to take off.",
+      "fail_lines": [
+        "Your arms stop at hip height. You are a penguin now.",
+        "The 6 kg dumbbells win. Again."
+      ]
+    },
+    {
+      "id": "dumbbell_fly", "name": "Dumbbell Fly", "gym_name": "The Big Pec Hug",
+      "category": "isolation", "equipment": "dumbbell_set",
+      "muscles": {"chest": 1.0, "shoulders": 0.3},
+      "base_1rm": 10.0, "elite_1rm": 50.0, "bar": 0.0, "plate_club": false,
+      "minutes_per_set": 7, "energy_per_set": 2.0, "rhythm": "slow", "unlocked_at_start": false,
+      "flavor": "Hug a very large invisible tree.",
+      "fail_lines": [
+        "The dumbbells drift apart and so do your dreams.",
+        "You become a starfish on a milk crate."
+      ]
+    },
+    {
+      "id": "pull_up", "name": "Pull-up", "gym_name": "Chin Over Bar Simulator",
+      "category": "compound", "equipment": "pullup_bar", "load_mode": "bodyweight_plus",
+      "muscles": {"back": 1.0, "arms": 0.6, "core": 0.2},
+      "base_1rm": 0.95, "elite_1rm": 1.8, "base_1rm_note": "multiples of bodyweight (0.95 = can't quite do one)",
+      "bar": 0.0, "plate_club": false,
+      "minutes_per_set": 8, "energy_per_set": 4.0, "rhythm": "grind", "unlocked_at_start": false,
+      "flavor": "Step 1: hang. Step 2: ??? Step 3: chin over bar.",
+      "fail_lines": [
+        "You hang there like a wet towel. Legs kicking. Dignity gone.",
+        "You let go and land in a perfect superhero pose. Zero reps."
+      ]
+    },
+    {
+      "id": "dip", "name": "Dip", "gym_name": "Tricep Elevator",
+      "category": "compound", "equipment": "pullup_bar", "load_mode": "bodyweight_plus",
+      "muscles": {"chest": 0.7, "arms": 1.0, "shoulders": 0.5},
+      "base_1rm": 1.0, "elite_1rm": 1.9, "base_1rm_note": "multiples of bodyweight",
+      "bar": 0.0, "plate_club": false,
+      "minutes_per_set": 8, "energy_per_set": 3.5, "rhythm": "fast", "unlocked_at_start": false,
+      "flavor": "Going down? Hopefully also going up.",
+      "fail_lines": [
+        "The elevator is stuck between floors.",
+        "Your shoulders make a noise like bubble wrap."
+      ]
+    },
+    {
+      "id": "lat_pulldown", "name": "Lat Pulldown", "gym_name": "Wing Spreader 3000",
+      "category": "compound", "equipment": "lat_pulldown",
+      "muscles": {"back": 1.0, "arms": 0.5},
+      "base_1rm": 40.0, "elite_1rm": 150.0, "bar": 0.0, "plate_club": false,
+      "minutes_per_set": 8, "energy_per_set": 3.0, "rhythm": "slow", "unlocked_at_start": false,
+      "flavor": "Grow wings. Not real ones. Probably.",
+      "fail_lines": [
+        "The weight stack lifts you off the seat. You are now the weight.",
+        "Up you go. Somebody hold his legs."
+      ]
+    },
+    {
+      "id": "leg_press", "name": "Leg Press", "gym_name": "The Sled of Shame",
+      "category": "compound", "equipment": "leg_press",
+      "muscles": {"quads": 1.0, "glutes": 0.5, "hamstrings": 0.2},
+      "base_1rm": 100.0, "elite_1rm": 450.0, "bar": 0.0, "plate_club": false,
+      "minutes_per_set": 9, "energy_per_set": 4.5, "rhythm": "grind", "unlocked_at_start": false,
+      "flavor": "Load every plate in the gym on it. It's tradition.",
+      "fail_lines": [
+        "Knees to chest. Sled locked. You call for help in a tiny voice.",
+        "You flip the safeties with your face. Somehow."
+      ]
+    },
+    {
+      "id": "calf_raise", "name": "Calf Raise", "gym_name": "Tippy-Toe Tuesday",
+      "category": "isolation", "equipment": "rusty_barbell",
+      "muscles": {"calves": 1.0},
+      "base_1rm": 40.0, "elite_1rm": 200.0, "bar": 20.0, "plate_club": false,
+      "minutes_per_set": 6, "energy_per_set": 1.5, "rhythm": "fast", "unlocked_at_start": true,
+      "flavor": "Genetics decide your calves. This decides how angry you are about it.",
+      "fail_lines": [
+        "You rise one centimetre and wobble like a newborn deer.",
+        "Calf cramp. You hop around the gym in silence."
+      ]
+    }
+  ],
+  "cardio": [
+    {
+      "id": "treadmill", "name": "Treadmill Run", "gym_name": "Hamster Wheel Deluxe",
+      "equipment": "treadmill", "minutes_per_session": 30, "energy_per_session": 12.0,
+      "endurance_gain": 0.012, "kcal_burn": 300, "fat_note": "burns kcal; does not build muscle",
+      "flavor": "Top speed launches you into the drywall. Don't ask how we know.",
+      "fail_lines": ["You trip and the treadmill delivers you to the wall like a package."]
+    },
+    {
+      "id": "boxing_bag", "name": "Heavy Bag Rounds", "gym_name": "Therapy Bag",
+      "equipment": "punching_bag", "minutes_per_session": 20, "energy_per_session": 10.0,
+      "endurance_gain": 0.010, "kcal_burn": 250,
+      "muscles": {"shoulders": 0.3, "arms": 0.3, "core": 0.3},
+      "flavor": "Cheaper than therapy. Louder, too.",
+      "fail_lines": ["The bag swings back. You lose. To a bag."]
+    }
+  ],
+  "warmup": {
+    "minutes": 15, "energy": 2.0,
+    "effect": "First 3 sets after a warm-up get +10% form window and half injury risk (guess).",
+    "skip_penalty": "No warm-up: injury risk x1.5 on the first 2 sets (guess)."
+  }
+}

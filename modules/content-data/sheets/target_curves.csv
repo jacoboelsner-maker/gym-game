@@ -1,0 +1,9 @@
+day,real_hours,avg_muscle,body_stage,bench_1rm,squat_1rm,deadlift_1rm
+1,0.4,0.05,fresh_meat,45,60,70
+5,2.1,0.11,noodle,60,75,85
+10,4.2,0.18,gym_goblin,70,88,100
+30,12.5,0.35,certified_lifter,88,115,130
+60,25,0.53,door_frame,108,140,160
+90,37.5,0.63,human_fridge,125,165,185
+120,50,0.71,gym_legend,140,180,205
+200,83,0.81,gym_legend,165,210,240

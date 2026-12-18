@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cxij6mnxmlscf"
+
+[deps]
+
+files=["res://modules/content-data/sheets/exercises.name.translation", "res://modules/content-data/sheets/exercises.gym.translation", "res://modules/content-data/sheets/exercises.category.translation", "res://modules/content-data/sheets/exercises.equipment.translation", "res://modules/content-data/sheets/exercises.base.translation", "res://modules/content-data/sheets/exercises.elite.translation", "res://modules/content-data/sheets/exercises.bar.translation", "res://modules/content-data/sheets/exercises.minutes.translation", "res://modules/content-data/sheets/exercises.energy.translation", "res://modules/content-data/sheets/exercises.rhythm.translation", "res://modules/content-data/sheets/exercises.start.translation", "res://modules/content-data/sheets/exercises.chest.translation", "res://modules/content-data/sheets/exercises.back.translation", "res://modules/content-data/sheets/exercises.shoulders.translation", "res://modules/content-data/sheets/exercises.arms.translation", "res://modules/content-data/sheets/exercises.core.translation", "res://modules/content-data/sheets/exercises.glutes.translation", "res://modules/content-data/sheets/exercises.quads.translation", "res://modules/content-data/sheets/exercises.hamstrings.translation", "res://modules/content-data/sheets/exercises.calves.translation"]
+
+source_file="res://modules/content-data/sheets/exercises.csv"
+dest_files=["res://modules/content-data/sheets/exercises.name.translation", "res://modules/content-data/sheets/exercises.gym.translation", "res://modules/content-data/sheets/exercises.category.translation", "res://modules/content-data/sheets/exercises.equipment.translation", "res://modules/content-data/sheets/exercises.base.translation", "res://modules/content-data/sheets/exercises.elite.translation", "res://modules/content-data/sheets/exercises.bar.translation", "res://modules/content-data/sheets/exercises.minutes.translation", "res://modules/content-data/sheets/exercises.energy.translation", "res://modules/content-data/sheets/exercises.rhythm.translation", "res://modules/content-data/sheets/exercises.start.translation", "res://modules/content-data/sheets/exercises.chest.translation", "res://modules/content-data/sheets/exercises.back.translation", "res://modules/content-data/sheets/exercises.shoulders.translation", "res://modules/content-data/sheets/exercises.arms.translation", "res://modules/content-data/sheets/exercises.core.translation", "res://modules/content-data/sheets/exercises.glutes.translation", "res://modules/content-data/sheets/exercises.quads.translation", "res://modules/content-data/sheets/exercises.hamstrings.translation", "res://modules/content-data/sheets/exercises.calves.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

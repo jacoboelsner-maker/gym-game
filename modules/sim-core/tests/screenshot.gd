@@ -22,11 +22,12 @@ func _process(_d: float) -> bool:
 			for lid in ["bench", "row", "squat", "ohp", "curl", "deadlift"]:
 				for k in range(2):
 					s.auto_set(lid, maxf(20.0, snappedf(s.base_1rm(lid) * 0.72, 2.5)), 10, 0.75)
-			for k in range(6):
-				s.pass_time(2.0)
+			for k in range(5):
 				s.eat("boiled_chicken", 3)
 				s.eat("oats_pb", 2)
-			s.sleep(8.0, 0.8)
+			s.set_done_for_day(true)  # the demo's GSDayFlow flips the day
+		for k in range(4):
+			s.auto_set("bench", 40.0, 5, 0.75)
 		s.eat("chicken_bucket", 1)
 		main._suggest_weight()
 		main._start_set()

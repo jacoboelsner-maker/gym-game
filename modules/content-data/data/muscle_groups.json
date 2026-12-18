@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "notes": [
+    "The 9 groups sim-core tracks, plus how to fill body-morph's 11 CartoonBodyStats (which has forearms and neck, but no hamstrings).",
+    "body_morph_from: body-morph stat -> weighted mix of sim groups. 'fat' comes from sim body_fat (0..1). Weights are guesses."
+  ],
+  "groups": [
+    {"id": "chest",      "name": "Chest",      "gym_name": "Pecs",            "region": "upper"},
+    {"id": "back",       "name": "Back",       "gym_name": "Wings",           "region": "upper"},
+    {"id": "shoulders",  "name": "Shoulders",  "gym_name": "Boulders",        "region": "upper"},
+    {"id": "arms",       "name": "Arms",       "gym_name": "Guns",            "region": "upper"},
+    {"id": "core",       "name": "Core",       "gym_name": "Six-Pack Pending","region": "core"},
+    {"id": "glutes",     "name": "Glutes",     "gym_name": "Cake",            "region": "lower"},
+    {"id": "quads",      "name": "Quads",      "gym_name": "Tree Trunks",     "region": "lower"},
+    {"id": "hamstrings", "name": "Hamstrings", "gym_name": "Hammies",         "region": "lower"},
+    {"id": "calves",     "name": "Calves",     "gym_name": "Diamonds",        "region": "lower"}
+  ],
+  "body_morph_from": {
+    "fat":       {"body_fat": 1.0},
+    "chest":     {"chest": 1.0},
+    "shoulders": {"shoulders": 1.0},
+    "back":      {"back": 1.0},
+    "arms":      {"arms": 1.0},
+    "forearms":  {"arms": 0.6, "back": 0.4},
+    "core":      {"core": 1.0},
+    "glutes":    {"glutes": 1.0},
+    "quads":     {"quads": 0.75, "hamstrings": 0.25},
+    "calves":    {"calves": 1.0},
+    "neck":      {"back": 0.5, "shoulders": 0.5}
+  }
+}
