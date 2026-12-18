@@ -52,7 +52,7 @@ jobs:
         run: timeout 600 "$GODOT" --headless --path . --import
 
       - name: Check the game still starts
-        run: timeout 300 "$GODOT" --headless --path . -s res://tests/smoke_test.gd
+        run: timeout 300 "$GODOT" --headless --path . res://tests/smoke_test.tscn
 
       - name: Build GymGame.exe
         run: |

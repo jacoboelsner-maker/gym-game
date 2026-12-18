@@ -1,6 +1,6 @@
-extends SceneTree
+extends Node
 ## Headless check that the playable gym loads, the player can do a set, eat and sleep.
-## Run: godot --headless --path . -s res://tests/smoke_test.gd
+## Run: godot --headless --path . res://tests/smoke_test.tscn
 
 var fails := 0
 
@@ -10,27 +10,30 @@ func check(ok: bool, what: String) -> void:
 		fails += 1
 
 
-func _initialize() -> void:
+func _ready() -> void:
+	await get_tree().process_frame
 	var packed: PackedScene = load("res://game/gym_game.tscn")
 	check(packed != null, "gym scene loads")
 	if packed == null:
-		quit(1)
+		get_tree().quit(1)
 		return
 	var game = packed.instantiate()
 	if not ("save_path" in game):
 		check(false, "gym_game.gd compiles")
-		quit(1)
+		get_tree().quit(1)
 		return
 	game.save_path = "user://smoke_test_save.json"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.save_path))
-	root.add_child(game)
+	game.shop_save_path = "user://smoke_test_shop.json"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.shop_save_path))
+	get_tree().root.add_child(game)
 	for i in 10:
-		await process_frame
+		await get_tree().process_frame
 	var player: Node3D = game.get_node_or_null("Player")
 	check(player != null, "player spawned")
 	check(player.body != null, "player has a cartoon body")
-	check(get_nodes_in_group("station_use_point").size() >= 4, "level has stations")
-	var art_props := get_nodes_in_group("loose_prop").filter(func(n): return n.has_meta("art_item"))
+	check(get_tree().get_nodes_in_group("station_use_point").size() >= 4, "level has stations")
+	var art_props := get_tree().get_nodes_in_group("loose_prop").filter(func(n): return n.has_meta("art_item"))
 	check(art_props.size() >= 5 and art_props[0] is RigidBody3D, "Blender plates/dumbbells are rigid bodies (%d)" % art_props.size())
 	check(art_props[0].get_children().any(func(c): return c is CollisionShape3D), "art props kept their collision")
 	player.toggle_blender_character()
@@ -39,12 +42,12 @@ func _initialize() -> void:
 	check(not player.using_blender and player.body.visible, "and back to the cartoon body")
 	# Walk to the bench and do a set via the real minigame.
 	var bench: Node3D
-	for n in get_nodes_in_group("station_use_point"):
+	for n in get_tree().get_nodes_in_group("station_use_point"):
 		if n.get_meta("station", "") == "bench":
 			bench = n
 	player.global_position = bench.global_position + Vector3(0, 0.1, 0)
 	for i in 5:
-		await process_frame
+		await get_tree().process_frame
 	check(game._target.get("station", "") == "bench", "bench is the interaction target")
 	game._interact()
 	check(game.sim.is_set_active(), "set started at bench")
@@ -71,10 +74,75 @@ func _initialize() -> void:
 	check(not game.sim.is_set_active(), "set ended")
 	check(int(game.last_set.get("reps", 0)) == 2, "2 reps counted (got %s)" % game.last_set.get("reps", 0))
 	check(game._goals[0].progress == 1, "set goal ticked")
+	# Chaos: pick up a Blender plate, throw it, get ragdolled, get back up.
+	var plate: ChaosProp = art_props[0]
+	player.global_position = plate.global_position + Vector3(0.6, 0.1, 0)
+	for i in 3:
+		await get_tree().physics_frame
+	player.pick_up(plate)
+	check(player.held == plate, "picked up a %s" % plate.name)
+	player.throw()
+	check(player.held == null, "threw it")
+	player.ragdoll(Vector3(0, 3, 2), &"hit")
+	check(player.is_ragdoll, "player ragdolls")
+	for i in 20:
+		await get_tree().physics_frame
+	player.recover()
+	check(not player.is_ragdoll and player.body.visible, "player gets back up")
+	# NPCs: five regulars wander the garage, bark, and fall over when hit.
+	var npcs := get_tree().get_nodes_in_group("gym_npc")
+	check(npcs.size() == 5, "5 NPC regulars spawned (%d)" % npcs.size())
+	var barks := [0]
+	NpcEvents.npc_barked.connect(func(_n, _t, _k): barks[0] += 1)
+	Engine.time_scale = 6.0
+	for i in 360:
+		await get_tree().physics_frame
+	Engine.time_scale = 1.0
+	check(barks[0] > 0, "NPCs barked %d times in ~6 game-seconds x6" % barks[0])
+	var victim: Node3D = npcs[0]
+	plate.global_position = victim.global_position + Vector3(0, 1.0, 1.2)
+	plate.linear_velocity = Vector3(0, 0, -9)
+	plate.prev_velocity = plate.linear_velocity
+	var downs := [0]
+	NpcEvents.npc_knocked_down.connect(func(_n, _b): downs[0] += 1)
+	for i in 30:
+		await get_tree().physics_frame
+	check(downs[0] > 0, "thrown plate knocks an NPC down")
+	# Mirror posing: walk to the mirror, play a routine by auto-hitting every pose.
+	var pose_spot: Node3D = get_tree().get_first_node_in_group("pose_spot")
+	player.global_position = pose_spot.global_position + Vector3(0, 0.1, 0)
+	for i in 5:
+		await get_tree().process_frame
+	check(game._target.get("kind", "") == "pose", "mirror is the interaction target")
+	var money_before: int = Shop.get_money(game.PID)
+	game._interact()
+	check(game._mirror_layer != null, "mirror posing minigame opens")
+	var solo = game._mirror_layer.get_child(0)
+	var guard := 0
+	while solo.state == "play" and guard < 4000:
+		guard += 1
+		for n in solo.chart.notes:
+			if absf(float(n["time"]) - solo.song_time) < 0.02 and not n.get("_hit", false):
+				n["_hit"] = true
+				solo.press(int(n["lane"]))
+		solo.step(1.0 / 60.0)
+	check(solo.state == "results", "routine finished (grade %s)" % solo.scorer.grade())
+	solo.finished.emit(solo._result())
+	check(game._mirror_layer == null and Shop.get_money(game.PID) > money_before, "posing pays tips")
+	# Money and shop: work a shift, open the shop, buy a headband.
+	var before: int = Shop.get_money(game.PID)
+	game._work_shift()
+	check(Shop.get_money(game.PID) > before, "job shift pays ($%d -> $%d)" % [before, Shop.get_money(game.PID)])
+	game._open_shop()
+	check(game.shop_ui != null and player.input_locked, "shop opens and freezes the player")
+	var r: Dictionary = Shop.buy(game.PID, "headband")
+	check(r["ok"], "bought a headband (%s)" % r.get("reason", ""))
+	game._close_shop()
+	check(game.shop_ui == null and not player.input_locked, "shop closes")
 	var day: int = game.sim.day
-	root.get_node("UiBus").day_done_requested.emit(true)
+	UiBus.day_done_requested.emit(true)
 	check(game.sim.day == day + 1, "done for the day flips to day %d" % (day + 1))
 	for i in 30:
-		await process_frame
+		await get_tree().process_frame
 	print("RESULT: %s (%d failure(s))" % ["OK" if fails == 0 else "FAILED", fails])
-	quit(0 if fails == 0 else 1)
+	get_tree().quit(0 if fails == 0 else 1)

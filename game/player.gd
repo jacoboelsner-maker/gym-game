@@ -1,48 +1,57 @@
 class_name GymPlayer
-extends CharacterBody3D
-## The local player: walks around with WASD, third-person mouse camera,
-## and shows a CartoonBody (body-morph module) that grows from the sim.
+extends ChaosPlayer
+## The local player. Movement, carrying, throwing and ragdolls come from
+## ChaosPlayer (chaos-physics). This adds the CartoonBody look (body-morph),
+## a third-person mouse camera, sounds, and set/pose locking.
 
-const WALK_SPEED := 4.5
-const RUN_SPEED := 7.5
-const JUMP_SPEED := 5.0
-const GRAVITY := 14.0
 const MOUSE_SENS := 0.004
 
 var body: CartoonBody
+var blender_char: Node3D       # optional Blender-made character (F2)
+var using_blender := false
+## True while the game has a station/fridge/mirror in front of us, so E
+## goes to that instead of picking up a prop.
+var interact_claimed := false
 var cam_pivot: Node3D
 var spring: SpringArm3D
 var camera: Camera3D
-var blender_char: Node3D       # optional Blender-made character (F2)
-var using_blender := false
-var _last_stats := {}
-var frozen := false          # true while doing a set or posing
 var _yaw := 0.0
 var _pitch := -0.25
 var _step_t := 0.0
+var _last_stats := {}
+var _was_air := false
 
 
 func _ready() -> void:
+	player_name = UiBus.local_name
+	color = Color(1.0, 0.75, 0.55)
 	add_to_group("player")
-	var shape := CollisionShape3D.new()
-	var cap := CapsuleShape3D.new()
-	cap.radius = 0.4
-	cap.height = 1.8
-	shape.shape = cap
-	shape.position.y = 0.9
-	add_child(shape)
+	_build_camera()
+	camera_rig = cam_pivot
+	super._ready()
+	# Ragdoll should be as wide as the character looks.
+	ragdolled.connect(func(_r): Audio.play(&"ragdoll_hit", global_position))
 
+
+func _build_visual() -> void:
+	_visual = Node3D.new()
+	_visual.name = "Visual"
+	add_child(_visual)
 	body = CartoonBody.new()
 	body.name = "Body"
-	add_child(body)
+	body.rotation.y = PI   # CartoonBody faces +Z, ChaosPlayer faces -Z
+	_visual.add_child(body)
 
+
+func _build_camera() -> void:
 	cam_pivot = Node3D.new()
-	cam_pivot.position.y = 1.5
+	cam_pivot.name = "CameraRig"
+	cam_pivot.top_level = true
 	add_child(cam_pivot)
 	spring = SpringArm3D.new()
 	spring.spring_length = 3.2
 	spring.margin = 0.2
-	spring.add_excluded_object(get_rid())
+	spring.collision_mask = Chaos.LAYER_WORLD
 	var probe := SphereShape3D.new()
 	probe.radius = 0.25
 	spring.shape = probe
@@ -57,6 +66,7 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		get_viewport().set_input_as_handled()   # first click grabs the mouse, doesn't throw
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -70,54 +80,55 @@ func _apply_cam() -> void:
 	spring.rotation = Vector3(_pitch, 0, 0)
 
 
-## Point the camera to look at the player from the given world yaw.
+## Point the camera to look from behind at the given world yaw (+Z-forward convention).
 func set_camera_yaw(yaw: float) -> void:
-	_yaw = yaw
+	_yaw = yaw + PI
 	_apply_cam()
 
 
-func _physics_process(delta: float) -> void:
-	var input := Vector2.ZERO
-	if not frozen:
-		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	var dir := (Basis(Vector3.UP, _yaw) * Vector3(input.x, 0, input.y))
-	var speed := RUN_SPEED if Input.is_key_pressed(KEY_SHIFT) else WALK_SPEED
-	velocity.x = dir.x * speed
-	velocity.z = dir.z * speed
-	if is_on_floor():
-		if not frozen and Input.is_action_just_pressed("jump"):
-			velocity.y = JUMP_SPEED
-			body.kick_jiggle(Vector3(0, 1.0, 0))
-			Audio.play(&"jump_boing", global_position)
-	else:
-		velocity.y -= GRAVITY * delta
-	var was_air := not is_on_floor()
-	move_and_slide()
-	if was_air and is_on_floor():
-		body.kick_jiggle(Vector3(0, -1.2, 0))
-	if dir.length() > 0.1:
-		var target := atan2(dir.x, dir.z)
-		body.rotation.y = lerp_angle(body.rotation.y, target, minf(1.0, delta * 12.0))
-		_step_t += delta * speed
-		if _step_t > 1.6 and is_on_floor():
+## E goes to the game's interaction when something is in front of us.
+func _read_input() -> void:
+	if interact_claimed and Input.is_action_just_pressed(&"interact"):
+		move_input = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
+		if Input.is_action_just_pressed(&"jump"):
+			want_jump = true
+		return
+	var jumped := Input.is_action_just_pressed(&"jump") and is_on_floor()
+	super._read_input()
+	if jumped:
+		body.kick_jiggle(Vector3(0, 1.0, 0))
+		Audio.play(&"jump_boing", global_position)
+
+
+func _process(delta: float) -> void:
+	cam_pivot.global_position = get_focus_point() + Vector3(0, 0.1, 0)
+	var moving := Vector2(velocity.x, velocity.z).length() > 0.5 and is_on_floor() and not is_ragdoll
+	if moving:
+		body.position.y = absf(sin(Time.get_ticks_msec() * 0.012)) * 0.06
+		_step_t += delta * Vector2(velocity.x, velocity.z).length()
+		if _step_t > 1.6:
 			_step_t = 0.0
 			Audio.play(&"footstep", global_position, {"volume_db": -10.0})
-		# Little cartoon bounce while walking.
-		body.position.y = absf(sin(Time.get_ticks_msec() * 0.012)) * 0.06
 	else:
 		body.position.y = lerpf(body.position.y, 0.0, minf(1.0, delta * 10.0))
+	var air := not is_on_floor()
+	if _was_air and not air:
+		body.kick_jiggle(Vector3(0, -1.2, 0))
+	_was_air = air
 
 
-## Snap to a spot and face a direction (world yaw, radians) for a set.
+## Snap to a spot and face a direction (world yaw, +Z-forward) for a set or a pose.
 func lock_to(pos: Vector3, facing_yaw: float) -> void:
-	frozen = true
+	if held:
+		drop()
+	input_locked = true
 	global_position = Vector3(pos.x, global_position.y, pos.z)
 	velocity = Vector3.ZERO
-	body.rotation.y = facing_yaw
+	rotation.y = facing_yaw + PI
 
 
 func unlock() -> void:
-	frozen = false
+	input_locked = false
 	body.play_pose("relaxed")
 
 
@@ -128,7 +139,8 @@ func toggle_blender_character() -> void:
 		blender_char = ArtProps.make_character()
 		if blender_char == null:
 			return
-		add_child(blender_char)
+		blender_char.rotation.y = PI
+		_visual.add_child(blender_char)
 		# Its rest pose is a T-pose; drop the arms to the sides.
 		var sk := blender_char.find_child("Skeleton3D", true, false) as Skeleton3D
 		if sk:
@@ -144,11 +156,8 @@ func toggle_blender_character() -> void:
 
 func apply_blender_stats(stats: Dictionary) -> void:
 	_last_stats = stats
+	# Wider body = wider ragdoll.
+	var w := 1.0 + float(stats.get("fat", 0.0)) * 0.35 + float(stats.get("chest", 0.0)) * 0.2
+	body_scale = Vector3(w, 1.0, w)
 	if blender_char and using_blender:
-		blender_char.rotation.y = body.rotation.y
 		blender_char.call("apply_stats", stats)
-
-
-func _process(_d: float) -> void:
-	if blender_char and using_blender:
-		blender_char.rotation.y = body.rotation.y
