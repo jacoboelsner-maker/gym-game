@@ -22,11 +22,15 @@ A comedic 4-player co-op gym sim made in Godot 4 (free game engine).
 |---|---|
 | Click the game window | Grab the mouse (move it to look around) |
 | WASD, Shift, Space | Walk, run, jump |
-| E | Use what's in front of you: a station, the fridge, the mirror |
+| E | Use what's in front of you: a station, the fridge, the mirror (posing rhythm game: D F J K). With nothing in front of you, pick up / drop a plate or dumbbell |
+| Left mouse | Throw what you're holding |
+| R (not in a set) | Flop over like a ragdoll |
+| J | Work a 4-hour shift for money |
+| B | Shop (1 hour trip). B or Esc to leave |
+| + / - | Chaos level up / down |
 | Up / Down arrows | Change the weight before a set |
 | Space during a set | Hold to brace, tap in the green to lift, hold to lower |
 | R | Rack the bar (end the set) |
-| 1 to 5 at the mirror | Flex poses |
 | N | I'm done for today (sleep, muscles grow overnight) |
 | F2 | Swap to the Blender-made character (preview: no animations yet) |
 | Esc | Let go of the mouse |
@@ -46,7 +50,7 @@ Your progress saves on its own after every set and every night.
 ## For developers
 
 - Engine: Godot 4.8, Jolt physics, Forward+ renderer.
-- Smoke test: `godot --headless --path . -s res://tests/smoke_test.gd`
-- Screenshots: `xvfb-run godot --path . --rendering-driver opengl3 -s res://tests/screenshots.gd -- docs/screenshots`
+- Smoke test: `godot --headless --path . res://tests/smoke_test.tscn`
+- Screenshots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/screenshots.tscn -- docs/screenshots`
 - The playable scene is `game/gym_game.tscn`; `game/gym_game.gd` is the glue between modules.
 - Never push straight to `main`; open a pull request.

@@ -9,6 +9,13 @@ extends Node3D
 const LevelScene := preload("res://modules/gym-level/main.tscn")
 const HudScene := preload("res://modules/ui-hud/ui/hud/hud.tscn")
 var save_path := "user://save_local.json"
+var shop_save_path := "user://shop_local.json"
+const PID := "local"
+var shop_ui: Control
+var _shop_layer: CanvasLayer
+var _last_hour := -1.0
+var _mirror_layer: CanvasLayer
+const MIRROR_PAY := {"S": 80, "A": 50, "B": 30, "C": 15, "D": 5}
 
 ## Gym-level station id -> sim lift id + body animation.
 const STATIONS := {
@@ -33,8 +40,9 @@ var _weights := {}               # lift id -> chosen weight (kg)
 var _set_lift := ""
 var _set_anim := ""
 var _next_rep_in := -1.0
-var _posing := false
 var last_set: Dictionary = {}
+var _ragdoll_after_fail := false
+var _last_bark_ms := -100000
 var _goals: Array = [
 	{id = "sets", text = "Do 3 sets", progress = 0, target = 3, done = false},
 	{id = "chicken", text = "Eat 3 chicken breasts", progress = 0, target = 3, done = false},
@@ -48,11 +56,13 @@ func _ready() -> void:
 	add_child(level)
 	level.set_upgrade_slots_visible(false)
 	_spawn_art_props()
+	_spawn_npcs()
 
 	sim = GymSim.new()
 	if FileAccess.file_exists(save_path):
 		sim.load_from_file(save_path)
 	sim.body_changed.connect(_on_body_changed)
+	_setup_shop()
 	sim.personal_record.connect(_on_pr)
 	UiBus.ui_sound.connect(func(kind): if kind in ["click", "hover", "back"]: Audio.play(&"ui_click"))
 	sim.comedy_event.connect(func(_id, text): UiBus.feed_message.emit(text, Color("ffd23f")))
@@ -69,7 +79,7 @@ func _ready() -> void:
 	if spawns.size() > 0:
 		var s: Node3D = spawns[0]
 		player.global_position = s.global_position + Vector3(0, 0.1, 0)
-		player.set_camera_yaw(s.global_rotation.y)
+		player.set_camera_yaw(s.global_rotation.y + PI)
 	_on_body_changed(sim.get_body_snapshot(), true)
 
 	var ui := CanvasLayer.new()
@@ -81,9 +91,16 @@ func _ready() -> void:
 	ui.add_child(meter)
 
 	UiBus.day_done_requested.connect(_on_day_done)
+	# Chaos: HUD slider <-> Chaos autoload, gag lines -> feed.
+	UiBus.chaos_requested.connect(func(v): Chaos.level = v)
+	Chaos.chaos_changed.connect(func(v): UiBus.chaos_changed.emit(v))
+	Chaos.level = UiBus.chaos
+	Chaos.gag.connect(func(text): UiBus.feed_message.emit(text, Color("ff9aa8")))
+	Chaos.player_ragdolled.connect(func(p, _r): NpcEvents.report_chaos(p.global_position, 1.0, p))
+	NpcEvents.npc_barked.connect(_on_npc_bark)
 	UiBus.crew_changed.emit([{name = UiBus.local_name, color_index = 0, pump = 0.0, is_host = true, done_for_day = false, is_local = true}])
 	UiBus.goals_changed.emit(_goals)
-	UiBus.money_changed.emit(0)
+	UiBus.money_changed.emit(Shop.get_money(PID))
 	UiBus.feed_message.emit("Welcome to the garage. Walk up to a station and press E.", Color.WHITE)
 	_push_stats()
 
@@ -96,8 +113,10 @@ func _process(delta: float) -> void:
 		_next_rep_in -= delta
 		if _next_rep_in <= 0.0 and sim.is_set_active():
 			_begin_rep()
-	if not sim.is_set_active() and not _posing:
+	if not sim.is_set_active() and _mirror_layer == null and not player.is_ragdoll:
 		_find_target()
+	player.interact_claimed = not _target.is_empty()
+	player.strength_kg = sim.base_1rm("deadlift")
 	if Engine.get_process_frames() % 15 == 0:
 		_push_stats()
 
@@ -148,6 +167,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or event.echo:
 		return
 	var k: int = event.keycode
+	if player.is_ragdoll:
+		return
 	if k == KEY_SPACE and sim.is_set_active():
 		if event.pressed:
 			mg.press()
@@ -157,25 +178,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not event.pressed:
 		return
-	if _posing:
-		match k:
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
-				var poses: Array = player.body.pose_names()
-				player.body.play_pose(poses[mini(k - KEY_1, poses.size() - 1)])
-				player.body.oil = minf(player.body.oil + 0.1, 1.0)
-				Audio.play(&"pose_flex", player.global_position)
-			KEY_E, KEY_ESCAPE:
-				_posing = false
-				player.unlock()
-				UiBus.feed_message.emit("Mirror session over. You were magnificent.", Color.WHITE)
+	if _mirror_layer:
 		return
 	if sim.is_set_active():
 		if k == KEY_R:
 			_end_set()
 		return
+	if shop_ui:
+		if k == KEY_B or k == KEY_ESCAPE:
+			_close_shop()
+		return
 	match k:
+		KEY_B:
+			_open_shop()
+		KEY_J:
+			_work_shift()
 		KEY_E:
-			_interact()
+			if not _target.is_empty():
+				_interact()
 		KEY_F2:
 			player.toggle_blender_character()
 			UiBus.feed_message.emit("Character: " + ("Blender model (preview, no animations yet)" if player.using_blender else "animated cartoon body"), Color.WHITE)
@@ -201,17 +221,7 @@ func _interact() -> void:
 			else:
 				UiBus.feed_message.emit("Your stomach says no. Not one more bite.", Color("ff8a1f"))
 		"pose":
-			_posing = true
-			var n: Node3D = _target.node
-			var mirror := get_tree().get_first_node_in_group("mirror") as Node3D
-			var face := n.global_rotation.y
-			if mirror:
-				var d := mirror.global_position - n.global_position
-				face = atan2(d.x, d.z)
-			player.lock_to(n.global_position, face)
-			player.set_camera_yaw(face)
-			hud.set_prompt("[1-5] POSE    [E] DONE")
-			_bump_goal("pose")
+			_start_mirror_session()
 
 
 # ------------------------------------------------------------------ training
@@ -257,11 +267,15 @@ func _on_rep_finished(result: Dictionary) -> void:
 		player.body.add_pump(0.05)
 		var hard := float(result.get("difficulty", 0.0)) > 0.75
 		Audio.play(&"max_effort_grunt" if hard else &"rep_grunt", player.global_position)
+		NpcEvents.report_noise(player.global_position, 1.0 if hard else 0.4, player)
 		Audio.set_music_intensity(clampf(float(result.get("difficulty", 0.0)) * 1.2, 0.0, 1.0))
 	else:
 		player.body.kick_jiggle(Vector3(0, -2.0, 0.5))
 		player.body.redness = 1.0
 		Audio.play(&"plate_drop", player.global_position)
+		# Failed a heavy rep: the bar wins. Ragdoll more the higher the chaos.
+		if Chaos.roll(0.3, 1.0):
+			_ragdoll_after_fail = true
 	if c["set_over"]:
 		_end_set()
 	else:
@@ -282,6 +296,11 @@ func _end_set() -> void:
 	Audio.set_music_intensity(0.0)
 	_weights.erase(_set_lift)
 	player.unlock()
+	if _ragdoll_after_fail:
+		_ragdoll_after_fail = false
+		var back := player.global_basis.z
+		player.ragdoll(back * 3.0 * Chaos.launch_mult() + Vector3.UP * 1.5, &"faceplant")
+		Chaos.gag.emit("%s got folded by %s" % [UiBus.local_name, GSData.lift(_set_lift)["name"]])
 	sim.save_to_file(save_path)
 
 
@@ -310,6 +329,7 @@ func _on_done_changed(done: bool) -> void:
 func _on_day_flipped(day: int, reports: Dictionary) -> void:
 	var report: Dictionary = reports.get("local", {})
 	sim.save_to_file(save_path)
+	Shop.save_game(shop_save_path)
 	UiBus.day_flipped.emit(day)
 	var grown := []
 	for g in report.get("growth", {}).keys():
@@ -382,6 +402,195 @@ func _spawn_art_props() -> void:
 		if str(it[0]).begins_with("Plate"):
 			rb.rotation_degrees = Vector3(0, 0, 90)  # lie flat
 		level.add_child(rb)
-		rb.body_entered.connect(func(_b): if rb.linear_velocity.length() > 2.0: Audio.play(&"plate_clink", rb.global_position))
+		rb.body_entered.connect(_on_prop_hit.bind(rb))
 		rb.contact_monitor = true
 		rb.max_contacts_reported = 2
+
+
+func _on_prop_hit(other: Node, prop: ChaosProp) -> void:
+	var v := prop.prev_velocity
+	if v.length() < 2.0:
+		return
+	Audio.play(&"plate_clink", prop.global_position)
+	NpcEvents.report_chaos(prop.global_position, clampf(v.length() / 6.0, 0.2, 1.0), prop)
+	if other.is_in_group("gym_npc") and other.has_method("apply_hit"):
+		other.apply_hit(v * prop.mass * 0.05, prop.last_touched_by)
+		Audio.play(&"ragdoll_hit", other.global_position)
+
+
+## NPC regulars (npcs module). Their "spots" sit on the level's stations.
+const NpcSpot := preload("res://modules/npcs/npcs/gym_spot.gd")
+const NPC_TYPES := [
+	preload("res://modules/npcs/npcs/archetypes/mirror_hog.gd"),
+	preload("res://modules/npcs/npcs/archetypes/grunter.gd"),
+	preload("res://modules/npcs/npcs/archetypes/squat_rack_curler.gd"),
+	preload("res://modules/npcs/npcs/archetypes/advice_guy.gd"),
+	preload("res://modules/npcs/npcs/archetypes/plate_hoarder.gd"),
+]
+const SPOT_FOR_STATION := {"squat": "squat_rack", "bench": "bench", "deadlift": "open_floor", "dumbbell": "open_floor"}
+
+
+func _spawn_npcs() -> void:
+	for st in get_tree().get_nodes_in_group("exercise_station"):
+		var kind: String = SPOT_FOR_STATION.get(str(st.get_meta("station", "")), "")
+		var use_point: Node3D = null
+		for c in st.get_children():
+			if c.is_in_group("station_use_point"):
+				use_point = c
+		if kind == "" or use_point == null:
+			continue
+		_add_npc_spot(kind, st.global_transform, st.to_local(use_point.global_position))
+	for ps in get_tree().get_nodes_in_group("pose_spot"):
+		_add_npc_spot("mirror", (ps as Node3D).global_transform, Vector3.ZERO)
+	for fs in get_tree().get_nodes_in_group("food_spot"):
+		_add_npc_spot("fountain", (fs as Node3D).global_transform, Vector3(0, 0, 0.9))
+	var spawns: Array = level.get_player_spawns()
+	for i in NPC_TYPES.size():
+		var npc: CharacterBody3D = NPC_TYPES[i].new()
+		npc.position = Vector3(-2.0 + i * 1.0, 0.1, -3.0 - (i % 2) * 1.5)
+		add_child(npc)
+
+
+func _add_npc_spot(kind: String, xform: Transform3D, stand: Vector3) -> void:
+	var s: Node3D = NpcSpot.new()
+	s.spot_type = kind
+	s.show_placeholder = false
+	s.stand_offset = Vector3(stand.x, 0, stand.z)
+	add_child(s)
+	s.global_transform = xform
+
+
+## NPCs talk a lot; show at most one line every 5 s (knockdowns always show).
+func _on_npc_bark(npc: Node, text: String, kind: String) -> void:
+	var now := Time.get_ticks_msec()
+	var important := kind in ["knocked_down", "hit_again", "angry"]
+	if not important and now - _last_bark_ms < 5000:
+		return
+	_last_bark_ms = now
+	UiBus.feed_message.emit("%s: %s" % [npc.display_name, text], Color("9ad7ff"))
+
+
+# ------------------------------------------------------------------ shop and money
+
+func _setup_shop() -> void:
+	if FileAccess.file_exists(shop_save_path):
+		Shop.load_game(shop_save_path)
+	else:
+		Shop.new_game()
+	if not Shop.has_player(PID):
+		Shop.add_player(PID, UiBus.local_name)
+	Shop.money_changed.connect(func(owner, amount): if owner == PID: UiBus.money_changed.emit(amount))
+	Shop.item_bought.connect(func(pid, item_id, _q):
+		if pid == PID:
+			Audio.play(&"purchase")
+			UiBus.feed_message.emit("Bought: " + item_id.replace("_", " "), Color("7cff4f")))
+	Shop.item_used.connect(_on_item_used)
+	# Shop timers (supplements, effects) follow the sim's clock.
+	_last_hour = sim.hour
+	sim.clock_changed.connect(func(hour, _left):
+		if hour > _last_hour:
+			Shop.advance_time(hour - _last_hour)
+		_last_hour = hour)
+	sim.day_started.connect(func(_d, _r): _last_hour = sim.hour)
+
+
+func _open_shop() -> void:
+	var c := sim.can_do("shop_trip")
+	if not c["ok"]:
+		UiBus.feed_message.emit(str(c["reason"]), Color("ff8a1f"))
+		return
+	sim.do_activity("shop_trip")
+	_shop_layer = CanvasLayer.new()
+	_shop_layer.layer = 5
+	add_child(_shop_layer)
+	shop_ui = ShopUI.new()
+	shop_ui.player_id = PID
+	_shop_layer.add_child(shop_ui)
+	shop_ui.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	shop_ui.closed.connect(_close_shop)
+	player.input_locked = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	hud.set_prompt("")
+	UiBus.feed_message.emit("Shop trip (1 hour). B or Esc to leave.", Color.WHITE)
+
+
+func _close_shop() -> void:
+	if _shop_layer:
+		_shop_layer.queue_free()
+	shop_ui = null
+	_shop_layer = null
+	player.input_locked = false
+	Shop.save_game(shop_save_path)
+
+
+func _work_shift() -> void:
+	var r := sim.do_activity("job_shift")
+	if not r["ok"]:
+		UiBus.feed_message.emit(str(r["reason"]), Color("ff8a1f"))
+		return
+	var pay := 120
+	Shop.earn(PID, pay, "job shift")
+	Audio.play(&"purchase")
+	UiBus.feed_message.emit("Worked a 4-hour shift stacking protein tubs. +$%d (25%% to the gym fund)" % pay, Color("7cff4f"))
+	Shop.save_game(shop_save_path)
+
+
+## Food bought in the shop is eaten through the sim so it counts for growth.
+func _on_item_used(pid: String, item_id: String, action: String, _item: Dictionary) -> void:
+	if pid != PID:
+		return
+	if action == "consume" and not GSData.food(item_id).is_empty():
+		sim.eat(item_id, 1, 0.5)
+	Audio.play(&"drink_gulp" if action == "drink" else &"eat_chomp")
+
+
+# ------------------------------------------------------------------ mirror posing
+
+func _start_mirror_session() -> void:
+	var c := sim.can_do("posing")
+	if not c["ok"]:
+		UiBus.feed_message.emit(str(c["reason"]), Color("ff8a1f"))
+		return
+	var snap := sim.get_body_snapshot()
+	var m: Dictionary = snap.get("muscle", {})
+	var avg := 0.0
+	for v in m.values():
+		avg += float(v)
+	avg /= maxf(1.0, m.size())
+	var game: Node2D = preload("res://game/mirror_session.gd").new()
+	game.muscle = clampf(avg * 1.4, 0.0, 1.0)
+	game.fat = float(snap.get("body_fat", 0.2))
+	game.oil = player.body.oil
+	_mirror_layer = CanvasLayer.new()
+	_mirror_layer.layer = 6
+	# The minigame is laid out for 1280x720; scale it to the window.
+	_mirror_layer.scale = Vector2.ONE * (get_viewport().get_visible_rect().size.y / 720.0)
+	add_child(_mirror_layer)
+	_mirror_layer.add_child(game)
+	game.finished.connect(_on_mirror_finished)
+	player.input_locked = true
+	hud.visible = false
+	Audio.stop_music(0.5)
+	Audio.play(&"pose_flex")
+
+
+func _on_mirror_finished(result: Dictionary) -> void:
+	if _mirror_layer:
+		_mirror_layer.queue_free()
+		_mirror_layer = null
+	hud.visible = true
+	player.input_locked = false
+	Audio.play_music()
+	if result.is_empty():
+		UiBus.feed_message.emit("You walked away from the mirror mid-routine. Coward.", Color.WHITE)
+		return
+	sim.do_activity("posing")
+	var grade := str(result.get("grade", "D"))
+	var pay: int = MIRROR_PAY.get(grade, 5)
+	Shop.earn(PID, pay, "posing tips")
+	player.body.play_pose("double_biceps")
+	player.body.add_pump(0.2)
+	_bump_goal("pose")
+	if grade in ["S", "A"]:
+		Audio.play(&"crowd_cheer")
+	UiBus.feed_message.emit("Mirror routine: grade %s, %d points. Strangers tipped you $%d." % [grade, int(result.get("score", 0)), pay], Color("ffd23f"))
