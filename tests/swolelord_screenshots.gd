@@ -19,10 +19,28 @@ func _ready() -> void:
 	game.player.global_position = pose.global_position + Vector3(0, 0.1, 0)
 	await _frames(5)
 	game._interact()
-	game.mirror.song_time = 4.0
-	game.mirror.press(0)
-	await _frames(20)
+	var m = game.mirror
+	m.press(0)
+	m.flex.power = 0.85
+	m.set_process(false)
+	m.step(0.05)
+	await _frames(3)
 	await _shot(out + "/3_mirror.png")
+	m.release(0)
+	m.press(1)
+	m.flex.power = 1.13
+	m.step(0.02)
+	m.set_process(true)
+	await _frames(12)
+	await _shot(out + "/3b_overflex.png")
+	m.flex.stun = 0.0
+	m.flex.update(30.0 - m.flex.time - 21.0)
+	m.flex._next_hype = 0.0
+	m.flex.update(0.01)
+	for i in 14:
+		m.press(m.flex.hype_lane)
+	await _frames(15)
+	await _shot(out + "/3c_hype.png")
 	game.mirror.close()
 	UiBus.day_done_requested.emit(true)
 	var pd = game.posedown

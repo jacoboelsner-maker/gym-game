@@ -18,6 +18,8 @@ var mirror: MirrorRoutine        # mirror posing routine while it runs
 const MIRROR_PAY := {"S": 80, "A": 50, "B": 30, "C": 15, "D": 5}
 ## Nightly Swolelord vote (game/posedown.gd) after every day flip.
 var posedown_enabled := true
+## The NPC regulars (npcs module). Off by default: Jacob wants an empty gym. F4 brings them in.
+var npcs_enabled := false
 var posedown: Posedown
 ## Headless runs (robot playtest) settle the vote at once instead of playing the show.
 var posedown_instant_headless := true
@@ -76,7 +78,8 @@ func _ready() -> void:
 	add_child(level)
 	level.set_upgrade_slots_visible(false)
 	_spawn_art_props()
-	_spawn_npcs()
+	if npcs_enabled:
+		_spawn_npcs()
 
 	sim = GymSim.new()
 	if FileAccess.file_exists(save_path):
@@ -248,6 +251,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F3:
 			var n := mates.cycle_count()
 			UiBus.feed_message.emit("Swole mates in the crew: %d  (F3 to change)" % n, Color.WHITE)
+		KEY_F4:
+			_toggle_npcs()
 		KEY_F2:
 			player.toggle_blender_character()
 			UiBus.feed_message.emit("Character: " + ("Blender model" if player.using_blender else "cartoon body") + " (F2 to swap)", Color.WHITE)
@@ -766,3 +771,15 @@ func _on_posedown_finished(_standings: Array) -> void:
 	Posedown.build_wall(self, swole)
 	UiBus.day_flipped.emit(_posedown_day)   # now the sleep sequence and new-day banner
 	Shop.save_game(shop_save_path)
+
+
+## F4: bring the NPC regulars into the gym, or send them home.
+func _toggle_npcs() -> void:
+	npcs_enabled = not npcs_enabled
+	if npcs_enabled:
+		_spawn_npcs()
+		UiBus.feed_message.emit("The regulars showed up. Good luck getting the squat rack.", Color.WHITE)
+	else:
+		for n in get_tree().get_nodes_in_group("gym_npc") + get_tree().get_nodes_in_group("gym_spot"):
+			n.queue_free()
+		UiBus.feed_message.emit("Empty gym. Just you and the iron.", Color.WHITE)
