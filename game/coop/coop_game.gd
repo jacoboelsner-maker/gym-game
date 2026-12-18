@@ -14,18 +14,21 @@ extends Node
 ##     shared gym fund and the gym upgrades, and sends them to everyone.
 ##   - Posedown vote (optional, end of day): see CoopPosedown.
 ##   - Proximity voice chat: see CoopVoice (child "Voice").
+##   - Thrown plates/props and NPCs: see CoopWorldSync (child "World").
 
 const SEND_HZ := 20.0
 const RemotePlayer := preload("res://game/coop/remote_player.gd")
 const ShopSync := preload("res://game/coop/coop_shop_sync.gd")
 const Posedown := preload("res://game/coop/coop_posedown.gd")
 const Voice := preload("res://game/coop/coop_voice.gd")
+const WorldSync := preload("res://game/coop/coop_world_sync.gd")
 
 var game: Node3D                  # the gym_game.gd root
 var remotes: Dictionary = {}      # peer_id -> CoopRemotePlayer
 var shop_sync: Node
 var posedown: Node
 var voice: CoopVoice
+var world: CoopWorldSync
 var _send_accum := 0.0
 var _last_sent_stats := {}
 var _bot_t := 0.0
@@ -96,6 +99,11 @@ func _ready() -> void:
 	posedown = Posedown.new()
 	posedown.name = "Posedown"
 	add_child(posedown)
+	world = WorldSync.new()
+	world.name = "World"
+	world.game = game
+	world.coop = self
+	add_child(world)
 	voice = Voice.new()
 	voice.name = "Voice"
 	voice.game = game
@@ -156,6 +164,8 @@ func _spawn_remote(pid: int) -> void:
 func _on_player_left(pid: int) -> void:
 	if voice:
 		voice.forget(pid)
+	if world:
+		world.forget(pid)
 	if remotes.has(pid):
 		UiBus.feed_message.emit("%s went home." % remotes[pid].display_name, Color.WHITE)
 		remotes[pid].queue_free()
@@ -282,6 +292,23 @@ func _bot_tick(delta: float) -> void:
 	elif slot == 2:
 		_bot_once("earn", 4.5, func(): Shop.earn("local", 100))
 	_bot_once("pose", 3.0, func(): game.player.body.play_pose("double_biceps"))
+	if slot == 1 and world:
+		# Grab the nearest shared prop and chuck it (tests prop sharing).
+		_bot_once("grab", 5.0, func():
+			var best: ChaosProp = null
+			for id in world.props:
+				var pr: ChaosProp = world.props[id]
+				if pr.can_carry and pr.mass < 30.0 and (best == null or pr.global_position.distance_to(game.player.global_position) < best.global_position.distance_to(game.player.global_position)):
+					best = pr
+			if best:
+				best.global_position = game.player.global_position + game.player.forward() * 0.8 + Vector3.UP * 1.2
+				best.linear_velocity = Vector3.ZERO
+				game.player.pick_up(best)
+				print("BOT_GRAB ", game.get_path_to(best)))
+		_bot_once("throw", 5.8, func():
+			if game.player.held:
+				game.player.throw()
+				print("BOT_THROW"))
 	_bot_once("done", 6.0 + slot * 0.4, func(): UiBus.day_done_requested.emit(true))
 
 
@@ -313,6 +340,7 @@ func report() -> String:
 			if int(voice.packets_heard[pid]) >= 10:
 				heard += 1
 	var voice_txt := " voice_heard=%d voice_sent=%d" % [heard, voice.packets_sent if voice else 0]
-	return voice_txt.substr(1) + " " + "dressed=%d remotes=%d bodies=%d moved=%d stats_ok=%d flips=%d sim_day=%d crew_money=%d pullup=%s" % [
+	var world_txt := " props=%s npcs=%s npc_barks=%d" % [world.props_report(), world.npcs_report(), world.npc_barks_heard] if world else ""
+	return voice_txt.substr(1) + world_txt + " " + "dressed=%d remotes=%d bodies=%d moved=%d stats_ok=%d flips=%d sim_day=%d crew_money=%d pullup=%s" % [
 		dressed, remotes.size(), bodies, moved, stats_ok, day_flips_seen, game.sim.day, Shop.get_crew_money(),
 		Shop.owns_crew_item("pullup_bar")]

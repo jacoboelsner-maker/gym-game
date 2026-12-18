@@ -399,6 +399,26 @@ func _rpc_state(state: Array) -> void:
 		glue.receive_state(multiplayer.get_remote_sender_id(), state)
 
 
+# ------------------------------------------------------------------ props + NPCs (10/s)
+# Own channel (1). kind = "props" (anyone's moving props) or "npcs" (host only).
+
+func send_world(kind: StringName, data: Array) -> void:
+	if CoopNet.is_online():
+		_rpc_world.rpc(String(kind), data)
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered", 1)
+func _rpc_world(kind: String, data: Array) -> void:
+	var game := get_tree().current_scene
+	var world: Node = game.get_node_or_null("CoopGame/World") if game else null
+	if world == null:
+		return
+	if kind == "props":
+		world.receive_props(multiplayer.get_remote_sender_id(), data)
+	elif kind == "npcs":
+		world.receive_npcs(multiplayer.get_remote_sender_id(), data)
+
+
 # ------------------------------------------------------------------ voice chat
 # Own channel (2), so a burst of voice never delays movement or game events.
 
