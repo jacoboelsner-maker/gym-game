@@ -37,7 +37,7 @@ static func available() -> bool:
 		return _steam != null
 	_init_done = true
 	if not Engine.has_singleton("Steam"):
-		init_error = "GodotSteam add-on not installed (see tools/get_godotsteam)"
+		init_error = "GodotSteam add-on not installed (see tools/get_godotsteam.sh)"
 		return false
 	var s: Object = Engine.get_singleton("Steam")
 	OS.set_environment("SteamAppId", str(APP_ID))
