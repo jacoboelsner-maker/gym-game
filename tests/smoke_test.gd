@@ -24,6 +24,7 @@ func _ready() -> void:
 		return
 	game.save_path = "user://smoke_test_save.json"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.save_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.save_path.get_basename() + "_swolelord.json"))
 	game.shop_save_path = "user://smoke_test_shop.json"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.shop_save_path))
 	get_tree().root.add_child(game)
@@ -116,8 +117,9 @@ func _ready() -> void:
 	check(game._target.get("kind", "") == "pose", "mirror is the interaction target")
 	var money_before: int = Shop.get_money(game.PID)
 	game._interact()
-	check(game._mirror_layer != null, "mirror posing minigame opens")
-	var solo = game._mirror_layer.get_child(0)
+	check(game.mirror != null, "mirror posing minigame opens")
+	var solo = game.mirror
+	check(solo._cam != null and solo._cam.current, "mirror camera shows your front")
 	var guard := 0
 	while solo.state == "play" and guard < 4000:
 		guard += 1
@@ -127,8 +129,8 @@ func _ready() -> void:
 				solo.press(int(n["lane"]))
 		solo.step(1.0 / 60.0)
 	check(solo.state == "results", "routine finished (grade %s)" % solo.scorer.grade())
-	solo.finished.emit(solo._result())
-	check(game._mirror_layer == null and Shop.get_money(game.PID) > money_before, "posing pays tips")
+	solo.close()
+	check(game.mirror == null and game.mirror_grade_today != "" and Shop.get_money(game.PID) > money_before, "posing pays tips")
 	# Money and shop: work a shift, open the shop, buy a headband.
 	var before: int = Shop.get_money(game.PID)
 	game._work_shift()
@@ -142,6 +144,21 @@ func _ready() -> void:
 	var day: int = game.sim.day
 	UiBus.day_done_requested.emit(true)
 	check(game.sim.day == day + 1, "done for the day flips to day %d" % (day + 1))
+	# Nightly Swolelord vote starts on the day flip.
+	var pd = game.posedown
+	check(pd != null and pd.vote.contestants.size() == 4, "Swolelord posedown starts with 4 posers")
+	check(not pd.vote.cast(pd.local_id, pd.local_id)["ok"], "you can't vote for yourself")
+	pd.auto_play = true
+	var g2 := 0
+	while is_instance_valid(pd) and pd.is_inside_tree() and g2 < 6000:
+		g2 += 1
+		pd.step(1.0 / 30.0)
+	check(game.posedown == null, "posedown runs to the end and closes")
+	check(not pd.standings.is_empty() and pd.standings[0]["titles"].has("SWOLELORD"), "someone is crowned Swolelord")
+	check(pd.tally.values().reduce(func(a, b): return a + b, 0) >= 1, "Swolelord tally saved")
+	check(player.visible and not player.input_locked, "player is back after the show")
+	check(get_tree().get_nodes_in_group("swolelord_crown").size() == 1, "the Swolelord wears the crown in the gym")
+	check(game.get_node_or_null("WallOfSwole") != null, "Wall of Swole is up")
 	for i in 30:
 		await get_tree().process_frame
 	print("RESULT: %s (%d failure(s))" % ["OK" if fails == 0 else "FAILED", fails])
