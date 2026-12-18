@@ -266,7 +266,7 @@ func _build_equipment() -> void:
 	B.box(gym, Vector3(0.4, 0.05, 1.4), Vector3(4.78, 1.45, -2.9), P.WOOD, {"name": "Shelf"})
 	Props.boombox(gym, Vector3(4.75, 1.475, -2.9), -90.0)
 	B.box(gym, Vector3(0.2, 0.25, 0.2), Vector3(4.8, 1.6, -3.45), Color("ffc93c"), {"name": "ChalkBucket"})
-	Props.whiteboard(gym, Vector3(-4.97, 1.7, -8.0), 90.0)
+	Props.whiteboard(gym, Vector3(-4.97, 1.65, -6.7), 90.0)
 	Props.mirror_wall(gym, Vector3(0, 0, -GARAGE_D + 0.05), 5.0, 2.2)
 	B.label(gym, "PUMP", Vector3(0, 3.0, -GARAGE_D + 0.06), P.NEON_PINK, 140, {"outline_size": 24})
 	var neon := OmniLight3D.new()
@@ -275,17 +275,18 @@ func _build_equipment() -> void:
 	neon.omni_range = 3.5
 	neon.light_energy = 1.5
 	gym.add_child(neon)
-	Props.big_fan(gym, Vector3(1.6, 0, -1.0), 200.0)
+	Props.big_fan(gym, Vector3(-4.3, 0, -0.9), 135.0)   # tucked in the front corner, out of the walkway
 	for i in 3:
-		Props.kettlebell(gym, Vector3(-2.75 + i * 0.4, 0, -11.55), [Color("e63946"), Color("ffc93c"), Color("3bb273")][i])
+		Props.kettlebell(gym, Vector3(-2.55 + i * 0.42, 0, -11.55), [Color("e63946"), Color("ffc93c"), Color("3bb273")][i])
 	# Rolled yoga mats + foam roller in the corner
 	B.cylinder(gym, 0.08, 0.6, Vector3(3.6, 0.08, -11.6), Color("b23cff"), "x", {"name": "YogaMat"})
 	B.cylinder(gym, 0.08, 0.6, Vector3(3.6, 0.24, -11.6), Color("06d6a0"), "x", {"name": "YogaMat"})
 	B.cylinder(gym, 0.08, 0.5, Vector3(2.9, 0.08, -11.55), Color("ff9f1c"), "x", {"name": "FoamRoller"})
-	# Loose physics props (for the chaos module)
-	Props.loose_plate(gym, 20, Vector3(1.3, 0.3, -4.0))
-	Props.loose_plate(gym, 10, Vector3(1.35, 0.6, -4.05))
-	Props.medicine_ball(gym, Vector3(-0.9, 0.4, -3.8))
+	# Loose physics props (for the chaos module), stacked tidily by the plate tree
+	# and in the back corner instead of scattered across the floor.
+	Props.loose_plate(gym, 20, Vector3(3.55, 0.1, -5.5))
+	Props.loose_plate(gym, 10, Vector3(3.55, 0.22, -5.5))
+	Props.medicine_ball(gym, Vector3(2.45, 0.2, -11.5))
 	# Outside sign over the door. GUESS: "Iron District" is the GDD's draft working title.
 	B.label(self, "IRON DISTRICT", Vector3(0, 3.0, 0.24), Color("ffd23f"), 90, {"outline_size": 20}).name = "GymSign"
 

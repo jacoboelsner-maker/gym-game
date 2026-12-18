@@ -509,9 +509,11 @@ func _emit_goals() -> void:
 ## Loose Blender-made plates and dumbbells on the floor, as rigid bodies for chaos.
 func _spawn_art_props() -> void:
 	var items := [
-		["Plate_20kg", 20.0, Vector3(-2.6, 0.3, -2.2)], ["Plate_10kg", 10.0, Vector3(-2.2, 0.3, -2.6)],
-		["Plate_5kg", 5.0, Vector3(1.8, 0.3, -1.8)], ["Dumbbell_10kg", 10.0, Vector3(-3.2, 0.2, -5.6)],
-		["Dumbbell_15kg", 15.0, Vector3(-3.0, 0.2, -5.0)], ["Kettlebell_16kg", 16.0, Vector3(2.6, 0.3, -2.8)],
+		# Kept against the walls (stacked by the plate tree, beside the dumbbell rack)
+		# so the middle of the floor stays clear.
+		["Plate_20kg", 20.0, Vector3(3.6, 0.35, -3.9)], ["Plate_10kg", 10.0, Vector3(3.6, 0.45, -3.9)],
+		["Plate_5kg", 5.0, Vector3(3.6, 0.55, -3.9)], ["Dumbbell_10kg", 10.0, Vector3(-4.45, 0.2, -1.95)],
+		["Dumbbell_15kg", 15.0, Vector3(-4.45, 0.2, -4.85)], ["Kettlebell_16kg", 16.0, Vector3(-1.3, 0.3, -11.55)],
 	]
 	for it in items:
 		var rb := ArtProps.make_loose(it[0], it[1])
