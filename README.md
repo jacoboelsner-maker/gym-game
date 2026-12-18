@@ -64,12 +64,12 @@ there with the **Run workflow** button.
 | R | Rack the bar (end the set) |
 | N | I'm done for today (sleep, muscles grow overnight) |
 | F2 | Swap between the cartoon body and the Blender-made character (both animated; the game remembers your pick) |
-| F1 | Hide or show the first-day tips |
-| Esc | Let go of the mouse |
+| F1 | Controls card (on day 1 it swaps with the first-day tips) |
+| Esc | Pause menu (volume sliders, save & quit) and let go of the mouse |
 
 Your progress saves on its own after every set and every night.
 
-On day 1, tips at the top of the screen walk you through it one step at a time (F1 hides them).
+On day 1, tips at the top of the screen walk you through it one step at a time (F1 swaps them for the full controls card).
 
 ![first-day tips](docs/screenshots/7_tutorial.png)
 
@@ -86,6 +86,7 @@ On day 1, tips at the top of the screen walk you through it one step at a time (
 ## For developers
 
 - Engine: Godot 4.8, Jolt physics, Forward+ renderer.
+- Polish layer (camera feel, lighting, juice, start screen, sleep sequence, pause): `game/polish/`, hooked in with one line in `gym_game.gd`. Screenshots: `xvfb-run godot --path . --rendering-driver opengl3 res://tests/polish_shots.tscn -- <dir>`
 - Smoke test: `godot --headless --path . res://tests/smoke_test.tscn`
 - Blender character animation test: `godot --headless --path . res://tests/blender_anim_test.tscn` (add `-- <dir>` under xvfb-run with `--rendering-driver opengl3` for screenshots)
 - Long playtest (30 scripted days of lifting, eating, posing, work, shop, save/reload, all-nighters): `godot --headless --path . res://tests/playtest.tscn -- --days=30`. Also look for `SCRIPT ERROR` lines in its output.
