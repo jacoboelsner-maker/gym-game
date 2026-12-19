@@ -38,9 +38,90 @@ var _scan_cooldown := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_add_menu_events()
-	Input.joy_connection_changed.connect(func(_dev, connected):
-		if connected:
-			_set_pad(true))
+	Input.joy_connection_changed.connect(_on_joy_connection)
+	for d in Input.get_connected_joypads():
+		print("Pad: found #%d %s" % [d, describe(d)])
+
+
+## "Xbox Series Controller (guid 0300..., xinput)" for the log.
+func describe(device: int) -> String:
+	var info := Input.get_joy_info(device)
+	return "%s (guid %s%s)" % [Input.get_joy_name(device), Input.get_joy_guid(device),
+		", " + str(info) if not info.is_empty() else ""]
+
+
+func _on_joy_connection(device: int, connected: bool) -> void:
+	print("Pad: %s #%d %s" % ["connected" if connected else "disconnected", device, describe(device) if connected else ""])
+	if connected:
+		_set_pad(true)
+		if is_inside_tree() and get_tree().get_frame() > 60:   # not the boot-time scan
+			UiBus.feed_message.emit("Controller connected: %s" % Input.get_joy_name(device), Color.WHITE)
+		if _steam_on:
+			_steam_tip()
+
+
+# ------------------------------------------------------------------ Steam
+
+var _steam_on := false
+var _steam_tip_shown := false
+
+
+## CoopSession calls this when co-op starts Steam. While the game runs as the
+## Steam test app 480 ("Spacewar"), Steam Input can take the controller over
+## and hand the game a virtual pad that sends nothing.
+func steam_started() -> void:
+	_steam_on = true
+	for d in Input.get_connected_joypads():
+		print("Pad: with Steam on: #%d %s" % [d, describe(d)])
+	if not Input.get_connected_joypads().is_empty():
+		_steam_tip()
+
+
+func _steam_tip() -> void:
+	if _steam_tip_shown:
+		return
+	_steam_tip_shown = true
+	UiBus.feed_message.emit("Controller dead in co-op? Steam grabbed it: in Steam, turn OFF Steam Input for \"Spacewar\" (see README).", Color("ffd23f"))
+
+
+# ------------------------------------------------------------------ stuck inputs
+
+## A move or throw that stays "held" with nothing held down is a stuck input
+## (a controller that stopped reporting, a release we never got). Touching the
+## keyboard or mouse clears every action that no key or mouse button is
+## actually holding. A stick that really is held sends a new value the moment
+## it moves and walks again.
+func release_stuck_actions() -> void:
+	for a in Keybinds.binds:
+		var action := StringName(a)
+		if not InputMap.has_action(action) or not Input.is_action_pressed(action):
+			continue
+		var held := false
+		for code in Keybinds.get_binds(a, "kb") + Keybinds.get_binds(a, "pad"):
+			if _code_held(code):
+				held = true
+				break
+		if not held:
+			Input.action_release(action)
+
+
+func _code_held(code: String) -> bool:
+	var p := code.split(":")
+	match p[0]:
+		"key":
+			return Input.is_physical_key_pressed(int(p[1]))
+		"mouse":
+			return Input.is_mouse_button_pressed(int(p[1]))
+		"joy":
+			for d in Input.get_connected_joypads():
+				if Input.is_joy_button_pressed(d, int(p[1])):
+					return true
+	return false   # sticks / triggers: let the next real stick event re-press it
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		release_stuck_actions()
 
 
 func _add_menu_events() -> void:
@@ -57,8 +138,16 @@ func _add_menu_events() -> void:
 # ------------------------------------------------------------------ input
 
 func _input(event: InputEvent) -> void:
+	saw(event)
+
+
+## Device switching + menu focus for one event. Screens that swallow input
+## before it gets here (the title screen) call this themselves.
+func saw(event: InputEvent) -> void:
 	if event is InputEventKey or event is InputEventMouseButton:
 		_set_pad(false)
+		if event.is_pressed():
+			release_stuck_actions()
 		return
 	if event is InputEventMouseMotion:
 		if event.relative.length() > 4.0:

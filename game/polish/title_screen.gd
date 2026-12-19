@@ -72,8 +72,10 @@ func _input(event: InputEvent) -> void:
 	# The settings screen on top handles its own input.
 	if is_instance_valid(_settings):
 		return
-	if not visible or not (event is InputEventKey):
+	var pad_ev := event is InputEventJoypadButton or event is InputEventJoypadMotion
+	if not visible or not (event is InputEventKey or pad_ev):
 		return
+	Pad.saw(event)   # this screen swallows the event, so tell Pad which device it was
 	# Arrow keys / Tab / Enter on a focused menu button: let the buttons handle it.
 	var focus := get_viewport().gui_get_focus_owner()
 	var nav := false
@@ -82,17 +84,19 @@ func _input(event: InputEvent) -> void:
 			nav = true
 	if nav and focus and is_ancestor_of(focus) and focus.is_visible_in_tree():
 		return
-	if event.pressed and not event.echo:
+	if event.is_pressed() and not event.is_echo():
+		var start: bool = (event is InputEventKey and event.keycode in [KEY_ENTER, KEY_KP_ENTER]) \
+			or (event is InputEventJoypadButton and event.button_index == JOY_BUTTON_START)
 		if event.is_action_pressed(&"ui_cancel") and _confirm.visible:
 			_show_confirm(false)
-		elif event.keycode in [KEY_ENTER, KEY_KP_ENTER] and not _confirm.visible:
+		elif start and not _confirm.visible:
 			if _first_play:
 				_tutorial_pressed()
 			else:
 				_start_pressed()
 		elif nav:
 			_focus_first()
-	# Keep game keys (E, N, R...) from reaching the gym while the title is up.
+	# Keep game keys and pad buttons (E, N, Y...) from reaching the gym while the title is up.
 	get_viewport().set_input_as_handled()
 
 

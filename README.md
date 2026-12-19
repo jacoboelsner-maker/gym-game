@@ -97,6 +97,9 @@ wakes up Hungry (+15% gains). Every 7 days the week's top Swolelord goes on the 
 
 Plug in (or pair) an Xbox controller any time. The on-screen buttons switch to
 Xbox buttons the moment you touch it, and back to keys when you touch the keyboard.
+If your guy ever keeps running with nothing pressed, tap any key: touching the
+keyboard or mouse clears a stuck stick. A new controller shows its name in the
+feed, and the game log lists every controller it finds (lines starting `Pad:`).
 
 | Button | Does |
 |---|---|
@@ -191,6 +194,17 @@ The Windows build downloads the GodotSteam add-on automatically
 (`tools/get_godotsteam.sh`); without it, or with Steam closed, co-op falls
 back to typing the host's address (which needs UDP port 24680 forwarded on
 the host's router for internet play).
+
+**Controller does nothing in Steam co-op?** While the game borrows Steam's
+test app ("Spacewar"), Steam Input can grab an Xbox controller and hand the
+game a pad that sends nothing. Solo play never starts Steam, so this only
+happens once you open co-op. Fix it once in Steam: with the game running in
+co-op, open the **Steam** window, click **Library**, find **Spacewar** in the
+list, right-click it, **Properties**, **Controller**, and set the drop-down to
+**Disable Steam Input**. (Guess, not tested on a real pad: if Spacewar isn't
+in the list, try Steam > **Settings** > **Controller** and switch "Steam Input
+for Xbox controllers" the other way.) Once the game has its own Steam page we
+turn Steam Input off for it there and this goes away.
 
 ## Folder layout
 

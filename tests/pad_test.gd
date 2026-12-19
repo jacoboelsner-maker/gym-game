@@ -22,6 +22,16 @@ func pad(button: int, pressed: bool) -> void:
 	await get_tree().process_frame
 
 
+func stick(v: float) -> void:
+	var ev := InputEventJoypadMotion.new()
+	ev.device = 0
+	ev.axis = JOY_AXIS_LEFT_Y
+	ev.axis_value = v
+	Input.parse_input_event(ev)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
 func tap(button: int) -> void:
 	await pad(button, true)
 	await pad(button, false)
@@ -83,6 +93,49 @@ func _ready() -> void:
 	check(owner != null and game.shop_ui.is_ancestor_of(owner), "the shop gets a focus highlight for the pad")
 	await tap(JOY_BUTTON_B)
 	check(game.shop_ui == null, "B leaves the shop")
+	# Left stick walks the player and stops when let go.
+	for i in 5:
+		await get_tree().physics_frame
+	var start_pos: Vector3 = game.player.global_position
+	await stick(-1.0)
+	for i in 30:
+		await get_tree().physics_frame
+	check(game.player.global_position.distance_to(start_pos) > 0.5, "left stick walks the player")
+	await stick(0.0)
+	for i in 20:
+		await get_tree().physics_frame
+	check(game.player.move_input.length() < 0.01, "letting go of the stick stops the player")
+	# A stick that goes quiet while pushed (a controller that stops reporting)
+	# leaves the player running forever. Any key or mouse click clears it.
+	await stick(-1.0)
+	check(Input.is_action_pressed(&"move_forward"), "stuck stick: player is running")
+	var tapkey := InputEventKey.new()
+	tapkey.physical_keycode = KEY_F12
+	tapkey.pressed = true
+	Input.parse_input_event(tapkey)
+	await get_tree().process_frame
+	tapkey = tapkey.duplicate()
+	tapkey.pressed = false
+	Input.parse_input_event(tapkey)
+	for i in 3:
+		await get_tree().physics_frame
+	check(not Input.is_action_pressed(&"move_forward") and game.player.move_input.length() < 0.01, "touching the keyboard clears a stuck stick")
+	await stick(-0.97)
+	check(Input.is_action_pressed(&"move_forward"), "a really held stick walks again right away")
+	await stick(0.0)
+	# Holding W while pressing E keeps W.
+	var w := InputEventKey.new()
+	w.physical_keycode = KEY_W
+	w.pressed = true
+	Input.parse_input_event(w)
+	await get_tree().process_frame
+	Pad.release_stuck_actions()
+	check(Input.is_action_pressed(&"move_forward"), "a held key is never released by the stuck-input clean-up")
+	w = w.duplicate()
+	w.pressed = false
+	Input.parse_input_event(w)
+	await get_tree().process_frame
+	check(CoopSession.current() != null and SteamBackend._init_done == false, "solo play never starts Steam (Steam Input would grab the pad)")
 	# Typing on the keyboard flips prompts back.
 	var k := InputEventKey.new()
 	k.keycode = KEY_W
