@@ -26,6 +26,23 @@ for the **SWOLELORD**, then you sleep and your body grows.
 - At night every poser gets a stat card, everyone votes (never for yourself), the
   winner wears the crown all next day. Last place wakes up Hungry (+15% gains).
 
+## The gas tank (energy)
+
+The clock says how long your day is. **Energy** says how much lifting fits in it.
+
+- Every set burns energy: a flat 3, plus more for heavy and long sets (the
+  station prompt shows the cost, like `CHEST FRESH  -9 ENERGY`).
+- **Food refills it**: about +1 energy per 50 kcal, up to +15 a meal. A nap (1.5 h) gives +25.
+- Below 25 energy you're **on fumes**: sets only count 60-100% until you eat.
+- Each muscle is **FRESH**, **TIRED** or **COOKED**. Sets on a cooked muscle are
+  **junk sets**: they barely grow anything. Switch muscles, or rest and eat.
+- Result (guesses to playtest): a full tank with no food fits about 12-13 normal
+  sets; eating through the day gets you about 18. The clock alone would allow 32.
+
+So every set is a small choice: which muscle, how heavy, eat now or push on.
+Numbers: `ENERGY_*` and `FATIGUE_*` at the top of `modules/sim-core/core/gym_sim.gd`.
+Words: `game/gas_tank.gd`.
+
 ## Why each piece is there
 
 - **Lifting** is the sim: real weights, real progress, the rep minigame.

@@ -205,7 +205,7 @@ func _prompt_text() -> String:
 	match _target.get("kind", ""):
 		"station":
 			var lift: String = STATIONS[_target.station].lift
-			return "[E] %s  %.1f KG    [UP/DOWN] weight" % [GSData.lift(lift)["name"].to_upper(), _weight_for(lift)]
+			return "[E] %s  %.1f KG    %s    [UP/DOWN] weight" % [GSData.lift(lift)["name"].to_upper(), _weight_for(lift), GasTank.station_tag(sim, lift, _weight_for(lift))]
 		"food":
 			var f := GSData.food(FRIDGE[_fridge_pick])
 			return "[E] EAT %s  %d KCAL %d G PROTEIN    [UP/DOWN] fridge" % [str(f["name"]).to_upper(), int(f["kcal"]), int(f["protein"])]
@@ -287,14 +287,16 @@ func _interact() -> void:
 		"food":
 			var food_id: String = FRIDGE[_fridge_pick]
 			var f := GSData.food(food_id)
+			var gas_before := sim.energy
 			var r := sim.eat(food_id, 1, 0.5)
+			var gas := GasTank.after_meal(gas_before, sim.energy)
 			if not r.get("ok", true) and r["eaten"] == 0 and r.has("reason"):
 				UiBus.feed_message.emit(str(r["reason"]), Color("ff8a1f"))
 			elif r["eaten"] > 0:
 				if food_id == "boiled_chicken":
-					UiBus.feed_message.emit("*chews boiled chicken sadly* (+31 g protein)", Color.WHITE)
+					UiBus.feed_message.emit("*chews boiled chicken sadly* (+31 g protein%s)" % gas, Color.WHITE)
 				else:
-					UiBus.feed_message.emit("*eats %s* (+%d kcal, +%d g protein)" % [str(f["name"]).to_lower(), int(f["kcal"]), int(f["protein"])], Color.WHITE)
+					UiBus.feed_message.emit("*eats %s* (+%d kcal, +%d g protein%s)" % [str(f["name"]).to_lower(), int(f["kcal"]), int(f["protein"]), gas], Color.WHITE)
 				player.body.kick_jiggle(Vector3(0, -0.5, 0.3))
 				Audio.play(&"eat_chomp", player.global_position)
 				player.anim_event(&"eat")
@@ -395,6 +397,8 @@ func _end_set() -> void:
 	var s := sim.end_set()
 	last_set = s
 	UiBus.feed_message.emit("%s: %d reps, form %s" % [GSData.lift(_set_lift)["name"], s["reps"], s["grade"]], Color("7cff4f"))
+	for line in GasTank.after_set(sim, s):
+		UiBus.feed_message.emit(line.text, line.color)
 	if s["reps"] > 0 and sim.day == day_before:  # passing out flips the day inside end_set
 		_bump_goal("sets")
 		swole.today["sets"] = int(swole.today["sets"]) + 1
