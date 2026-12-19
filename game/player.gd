@@ -19,6 +19,7 @@ var _yaw := 0.0
 var _pitch := -0.25
 var _last_stats := {}
 var _was_air := false
+var no_flop_until := 0   # msec; racking the bar uses the flop button by default
 var _npc_scan := 0.0
 
 
@@ -73,11 +74,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()   # first click grabs the mouse, doesn't throw
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+	elif event is InputEventKey and event.is_action_pressed(&"ui_pause"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_yaw -= event.relative.x * MOUSE_SENS
-		_pitch = clampf(_pitch - event.relative.y * MOUSE_SENS, -1.2, 0.5)
+		var sens := MOUSE_SENS * float(Settings.get_value("mouse_sensitivity"))
+		var flip := -1.0 if Settings.get_value("invert_y") else 1.0
+		_yaw -= event.relative.x * sens
+		_pitch = clampf(_pitch - event.relative.y * sens * flip, -1.2, 0.5)
 		_apply_cam()
 
 
@@ -109,6 +112,13 @@ func set_camera_yaw(yaw: float) -> void:
 
 
 ## E goes to the game's interaction when something is in front of us.
+## Racking the bar (B / R) is also the flop button: don't faceplant right after.
+func ragdoll(impulse: Vector3 = Vector3.ZERO, reason: StringName = &"hit", faceplant_dir: Vector3 = Vector3.ZERO) -> void:
+	if reason == &"flop" and Time.get_ticks_msec() < no_flop_until:
+		return
+	super.ragdoll(impulse, reason, faceplant_dir)
+
+
 func _read_input() -> void:
 	if interact_claimed and Input.is_action_just_pressed(&"interact"):
 		move_input = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")

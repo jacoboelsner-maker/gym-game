@@ -129,17 +129,17 @@ func _draw() -> void:
 		GSRepMinigame.Phase.LIFT:
 			if alt:
 				var next := 0 if tl.last_side != 0 else 1
-				var wq := Pad.draw_glyph(self, "Q", gpos + (Vector2(0, -8) if next == 0 else Vector2.ZERO), 58.0, next != 0, true)
-				Pad.draw_glyph(self, "E", gpos + Vector2(wq + 16, 0) + (Vector2(0, -8) if next == 1 else Vector2.ZERO), 58.0, next != 1, true)
+				var wq := Pad.draw_glyph(self, "@lift_left", gpos + (Vector2(0, -8) if next == 0 else Vector2.ZERO), 58.0, next != 0, true)
+				Pad.draw_glyph(self, "@lift_right", gpos + Vector2(wq + 16, 0) + (Vector2(0, -8) if next == 1 else Vector2.ZERO), 58.0, next != 1, true)
 				_label(f, gpos + Vector2(0, 86), "ALTERNATE!", 20, Color(1, 0.95, 0.6))
 			else:
-				Pad.draw_glyph(self, "SPACE", gpos + jitter * 0.6, gh, tl.tap_flash > 0.5)
+				Pad.draw_glyph(self, "@lift_push", gpos + jitter * 0.6, gh, tl.tap_flash > 0.5)
 				_label(f, gpos + Vector2(0, 86), "MASH!" if not tl.struggling else "MASH!!!", 22, Color(1, 0.95, 0.6))
 		GSRepMinigame.Phase.LOWER:
-			Pad.draw_glyph(self, "SPACE", gpos, 58.0, tl.lower_held)
+			Pad.draw_glyph(self, "@lift_push", gpos, 58.0, tl.lower_held)
 			_label(f, gpos + Vector2(0, 86), "HOLD, let go in the green", 18, Color(1, 0.95, 0.6))
 		_:
-			Pad.draw_glyph(self, "SPACE", gpos, 58.0, false)
+			Pad.draw_glyph(self, "@lift_push", gpos, 58.0, false)
 	var hint := tl.hint()
 	var hint_size := 34 if tl.struggling else 28
 	_label(f, gpos + Vector2(0, 132) + jitter, hint, hint_size, Color(1, 0.4, 0.3) if tl.struggling or tl.stamina < 0.25 else Color.WHITE)
@@ -148,7 +148,7 @@ func _draw() -> void:
 
 	# --- rack it
 	var ry := gpos.y + 170
-	var rw := Pad.draw_glyph(self, "R", Vector2(mx, ry), 30.0)
+	var rw := Pad.draw_glyph(self, "@lift_rack", Vector2(mx, ry), 30.0)
 	draw_string(f, Vector2(mx + rw + 10, ry + 22), "rack it", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.8, 0.8, 0.9))
 
 

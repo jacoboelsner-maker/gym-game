@@ -198,6 +198,8 @@ func _set_local_done(done: bool, notify: bool) -> void:
 
 
 func add_feed(text: String, color: Color = UiTheme.CREAM) -> void:
+	if not Settings.get_value("feed_messages"):
+		return
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", 20)
@@ -376,7 +378,7 @@ func _build_prompt() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_N:
+	if event.is_action_pressed(&"end_day") if InputMap.has_action(&"end_day") else (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_N):
 		_set_local_done(not _local_done, true)
 
 

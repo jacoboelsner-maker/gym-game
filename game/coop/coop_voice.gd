@@ -410,7 +410,7 @@ static func speaker_texture() -> Texture2D:
 
 ## Adds the VOICE CHAT rows to the pause menu (game/polish/pause_menu.gd).
 static func add_pause_rows(menu: Control, v: VBoxContainer) -> void:
-	v.add_child(menu._slider(FRIENDS_BUS, "FRIENDS"))
+	v.add_child(_volume_row(FRIENDS_BUS, "FRIENDS"))
 	var mode_btn: Button = menu._button(_mode_text(), Color("8fe3ff"), func(): pass)
 	mode_btn.pressed.connect(func():
 		mode = {"push": "open", "open": "off", "off": "push"}[mode]
@@ -435,6 +435,31 @@ static func add_pause_rows(menu: Control, v: VBoxContainer) -> void:
 				b.text = ("UNMUTE " if muted.has(pid) else "MUTE ") + who)
 			rows.add_child(b)
 	menu.visibility_changed.connect(rebuild)
+
+
+## FRIENDS volume slider (the pause menu lost its own slider helper when the
+## volume sliders moved to the Settings screen).
+static func _volume_row(bus: String, label: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	var l := Label.new()
+	l.text = label
+	l.custom_minimum_size.x = 150
+	l.add_theme_font_size_override("font_size", 22)
+	l.add_theme_color_override("font_color", Color("fff6e0"))  # UiTheme.CREAM
+	row.add_child(l)
+	var s := HSlider.new()
+	s.min_value = 0.0
+	s.max_value = 1.0
+	s.step = 0.05
+	s.custom_minimum_size = Vector2(270, 32)
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.value = Audio.get_bus_volume(bus)
+	s.value_changed.connect(func(val):
+		Audio.set_bus_volume(bus, val)
+		Audio.play(&"ui_click"))
+	row.add_child(s)
+	return row
 
 
 static func _mode_text() -> String:

@@ -1,54 +1,34 @@
 extends Node
 ## Autoload "Pad": Xbox-style controller support for the whole game.
 ##
-## How it works (so the rest of the game stays keyboard-shaped):
-##   * Left stick walks (added to the move_* actions), right stick looks,
-##     right trigger throws.
-##   * Face buttons are turned into the keys the game already listens for:
-##       A = SPACE (jump / mash / hold to lower)   X = E (use, pick up)
-##       B = R (rack the bar, flop)                Y = B (shop)
-##       LB = Q, RB = E (alternate-tap curls and rows)
-##       D-pad up/down = weight, left = J (work), right = F1 (controls card)
-##       View = N (done for today)                 Menu = Esc (pause)
-##   * When a menu is open (title, pause, shop) the stick / D-pad moves a focus
-##     highlight, A clicks, B or Menu backs out.
+## How it works:
+##   * Every button and stick direction is a real bind on a named action, owned
+##     by the Keybinds autoload (game/controls/keybinds.gd) and rebindable in the
+##     FlatBurrito Custom Keybinds menu. Defaults:
+##       A = jump / mash / hold to lower   X = use, pick up   B = rack the bar, flop
+##       Y = shop   LB / RB = alternate-tap curls and rows   RT = throw
+##       D-pad up/down = weight, left = work, right = controls card
+##       View = done for today   Menu = pause   left stick walks
+##   * The right stick looks around (speed and invert in Settings).
+##   * When a menu is open (title, pause, shop, settings) the stick / D-pad moves
+##     a focus highlight, A clicks (ui_accept), B backs out (ui_cancel).
 ##   * using_pad flips to whichever device you touched last, and
 ##     device_changed tells the prompts to swap key caps for Xbox buttons.
 ##   * rumble() shakes every connected controller.
 
 signal device_changed(using_pad: bool)
 
-const SYNTH_DEVICE := 77          # marks the key events we fake, so they don't count as "keyboard"
 const LOOK_SPEED := 2.8           # radians per second at full right stick
 const STICK_DEADZONE := 0.2
 
-const BUTTON_TO_KEY := {
-	JOY_BUTTON_A: KEY_SPACE, JOY_BUTTON_X: KEY_E, JOY_BUTTON_B: KEY_R, JOY_BUTTON_Y: KEY_B,
-	JOY_BUTTON_LEFT_SHOULDER: KEY_Q, JOY_BUTTON_RIGHT_SHOULDER: KEY_E,
-	JOY_BUTTON_DPAD_UP: KEY_UP, JOY_BUTTON_DPAD_DOWN: KEY_DOWN,
-	JOY_BUTTON_DPAD_LEFT: KEY_J, JOY_BUTTON_DPAD_RIGHT: KEY_F1,
-	JOY_BUTTON_BACK: KEY_N, JOY_BUTTON_START: KEY_ESCAPE,
-}
-
-## Keyboard name -> Xbox name, for prompts. "E" means X except during an
-## alternate-tap lift, where it's RB (see translate()).
-const PAD_NAMES := {
-	"SPACE": "A", "E": "X", "R": "B", "B": "Y", "Q": "LB",
-	"UP/DOWN": "D-PAD", "UP": "D-PAD", "DOWN": "D-PAD", "J": "D-PAD ◀", "F1": "D-PAD ▶",
-	"N": "VIEW", "ESC": "MENU", "LMB": "RT", "WASD": "L-STICK", "MOUSE": "R-STICK",
-}
 const BUTTON_COLORS := {
 	"A": Color("3cb83c"), "B": Color("e8412f"), "X": Color("2f7be8"), "Y": Color("f2c12e"),
 }
-
-const PAD_CONTROLS := [
-	["L-STICK", "walk"], ["R-STICK", "look"], ["A", "jump"],
-	["X", "use station / fridge / mirror, pick up"], ["RT", "throw what you hold"],
-	["D-PAD", "change weight (up/down)"], ["A", "in a set: MASH to push, HOLD to lower"],
-	["LB", "curls and rows: alternate LB / RB"], ["B", "rack the bar (or flop over)"],
-	["D-PAD ◀", "work a shift ($)"], ["Y", "shop"], ["VIEW", "done for today (sleep)"],
-	["D-PAD ▶", "this card"], ["MENU", "pause"],
-]
+## Colorblind-friendly prompts (Settings "colorblind_prompts"): Okabe-Ito colours
+## that stay apart for red/green colour blindness. The letter is always drawn too.
+const BUTTON_COLORS_CB := {
+	"A": Color("56b4e9"), "B": Color("e69f00"), "X": Color("cc79a7"), "Y": Color("f0e442"),
+}
 
 var using_pad := false
 var _polish: Node = null
@@ -57,30 +37,13 @@ var _scan_cooldown := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	# Chaos adds move/throw actions in its own _ready; add our pad events after.
-	_add_pad_events.call_deferred()
+	_add_menu_events()
 	Input.joy_connection_changed.connect(func(_dev, connected):
 		if connected:
 			_set_pad(true))
 
 
-func _add_pad_events() -> void:
-	var axes := {
-		&"move_left": [JOY_AXIS_LEFT_X, -1.0], &"move_right": [JOY_AXIS_LEFT_X, 1.0],
-		&"move_forward": [JOY_AXIS_LEFT_Y, -1.0], &"move_back": [JOY_AXIS_LEFT_Y, 1.0],
-		&"throw": [JOY_AXIS_TRIGGER_RIGHT, 1.0],
-	}
-	for action in axes:
-		if not InputMap.has_action(action):
-			InputMap.add_action(action)
-		var already := InputMap.action_get_events(action).any(func(e): return e is InputEventJoypadMotion)
-		if already:
-			continue
-		var ev := InputEventJoypadMotion.new()
-		ev.device = -1
-		ev.axis = axes[action][0]
-		ev.axis_value = axes[action][1]
-		InputMap.action_add_event(action, ev)
+func _add_menu_events() -> void:
 	# Godot's menus click on ui_accept, which has no pad button by default.
 	for pair in [[&"ui_accept", JOY_BUTTON_A], [&"ui_cancel", JOY_BUTTON_B]]:
 		if InputMap.action_get_events(pair[0]).any(func(e): return e is InputEventJoypadButton):
@@ -94,8 +57,6 @@ func _add_pad_events() -> void:
 # ------------------------------------------------------------------ input
 
 func _input(event: InputEvent) -> void:
-	if event.device == SYNTH_DEVICE:
-		return
 	if event is InputEventKey or event is InputEventMouseButton:
 		_set_pad(false)
 		return
@@ -109,31 +70,11 @@ func _input(event: InputEvent) -> void:
 			if _menu() != null:
 				_focus_menu()
 		return
-	if not (event is InputEventJoypadButton):
-		return
-	_set_pad(true)
-	var b: int = event.button_index
-	var menu := _menu()
-	if menu != null:
-		# Menus: A / D-pad go through Godot's ui_accept / ui_up etc. on the focused button.
-		_focus_menu()
-		if b in [JOY_BUTTON_B, JOY_BUTTON_START] and event.pressed:
-			_send_key(KEY_ESCAPE, true)
-			_send_key(KEY_ESCAPE, false)
-		return
-	if _game() and _game().get("_mirror_layer") != null:
-		return   # the posing game reads the pad itself
-	if BUTTON_TO_KEY.has(b):
-		_send_key(BUTTON_TO_KEY[b], event.pressed)
-
-
-func _send_key(k: int, pressed: bool) -> void:
-	var ev := InputEventKey.new()
-	ev.device = SYNTH_DEVICE
-	ev.keycode = k
-	ev.physical_keycode = k
-	ev.pressed = pressed
-	Input.parse_input_event(ev)
+	if event is InputEventJoypadButton:
+		_set_pad(true)
+		# Menus: A / D-pad / B go through Godot's ui_accept / ui_up / ui_cancel.
+		if _menu() != null:
+			_focus_menu()
 
 
 func _set_pad(on: bool) -> void:
@@ -157,7 +98,10 @@ func _process(delta: float) -> void:
 	var pl = g.get("player")
 	if pl and pl.has_method("pad_look"):
 		# Square the stick for fine aim near the centre.
-		pl.pad_look(v * v.length() * LOOK_SPEED * delta)
+		var sens := float(Settings.get_value("pad_look_sensitivity"))
+		if Settings.get_value("invert_y"):
+			v.y = -v.y
+		pl.pad_look(v * v.length() * LOOK_SPEED * sens * delta)
 
 
 ## Shake every connected controller. weak/strong 0..1, seconds.
@@ -173,30 +117,21 @@ func stop_rumble() -> void:
 
 # ------------------------------------------------------------------ prompts
 
-## "[E] BENCH  [UP/DOWN] weight" -> "[X] BENCH  [D-PAD] weight" while on a pad.
-## alt_lift: in a curl/row set E is the right-hand tap (RB), not X.
+## "[E] BENCH  [UP/DOWN] weight" -> the player's real binds on the device in
+## use ("[X] BENCH  [D-PAD] weight" on a pad with default binds).
+## alt_lift: lifting prompts, where E is the right-hand tap (RB), not use (X).
 func translate(text: String, alt_lift := false) -> String:
-	if not using_pad or text == "":
-		return text
-	var re := RegEx.create_from_string("\\[([^\\]]+)\\]")
-	var out := ""
-	var last := 0
-	for m in re.search_all(text):
-		out += text.substr(last, m.get_start() - last)
-		var key := m.get_string(1)
-		var name: String = "RB" if (alt_lift and key == "E") else PAD_NAMES.get(key, key)
-		out += "[" + name + "]"
-		last = m.get_end()
-	return out + text.substr(last)
+	return Keybinds.translate(text, "lift" if alt_lift else "walk")
 
 
-## Name to show for a keyboard key on the current device.
+## Name to show for a default key name ("E") or "@action" on the current device.
 func key_name(key: String, alt_lift := false) -> String:
-	if not using_pad:
-		return key
-	if alt_lift and key == "E":
-		return "RB"
-	return PAD_NAMES.get(key, key)
+	return Keybinds.token_label(key, "lift" if alt_lift else "walk")
+
+
+func face_color(name: String) -> Color:
+	var table: Dictionary = BUTTON_COLORS_CB if Settings.get_value("colorblind_prompts") else BUTTON_COLORS
+	return table.get(name, Color("d8d4e0"))
 
 
 func is_face_button(name: String) -> bool:
@@ -210,7 +145,7 @@ func pad_cap(name: String, font_size := 26) -> PanelContainer:
 	var sb := StyleBoxFlat.new()
 	var face := is_face_button(name)
 	sb.bg_color = Color("26232b") if not face else Color("1c1a20")
-	sb.border_color = BUTTON_COLORS.get(name, Color("d8d4e0"))
+	sb.border_color = face_color(name)
 	sb.set_border_width_all(3)
 	sb.set_corner_radius_all(int(font_size) if face else 8)
 	sb.content_margin_left = 8 if face else 10
@@ -221,7 +156,7 @@ func pad_cap(name: String, font_size := 26) -> PanelContainer:
 	var l := Label.new()
 	l.text = name
 	l.add_theme_font_size_override("font_size", font_size if face or name.length() <= 2 else int(font_size * 0.75))
-	l.add_theme_color_override("font_color", BUTTON_COLORS.get(name, Color("f0eef5")))
+	l.add_theme_color_override("font_color", face_color(name) if face else Color("f0eef5"))
 	l.add_theme_constant_override("outline_size", 0)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -238,7 +173,7 @@ func draw_glyph(ci: CanvasItem, key: String, pos: Vector2, h: float, pressed := 
 	var fs := int(h * 0.55)
 	var push := Vector2(0, 3) if pressed else Vector2.ZERO
 	if using_pad and is_face_button(name):
-		var c: Color = BUTTON_COLORS[name]
+		var c: Color = face_color(name)
 		var r := h * 0.5
 		var centre := pos + Vector2(r, r)
 		ci.draw_circle(centre + Vector2(0, 4), r, Color(0, 0, 0, 0.45))
@@ -279,8 +214,11 @@ func _find_polish() -> Node:
 	return null
 
 
-## The menu that owns the screen right now (title, pause, shop), or null.
+## The menu that owns the screen right now (settings, title, pause, shop), or null.
 func _menu() -> Control:
+	var top := get_tree().get_first_node_in_group(&"pad_menu")
+	if top is Control and top.is_visible_in_tree():
+		return top
 	var p := _find_polish()
 	if p == null:
 		return null

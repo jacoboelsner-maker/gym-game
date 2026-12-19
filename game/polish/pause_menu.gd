@@ -1,10 +1,10 @@
 class_name PolishPauseMenu
 extends Control
-## Esc pause menu: resume, controls, volume sliders, back to title, quit.
-## Saves progress before leaving. Volumes go through the Audio autoload and persist.
+## Esc pause menu: resume, controls, settings, FlatBurrito Custom Keybinds,
+## back to title, quit. Saves progress before leaving.
+## Volumes moved into the settings screen (game/settings/settings_screen.gd).
 
 const UiTheme = preload("res://modules/ui-hud/ui/theme/ui_theme.gd")
-const SLIDERS := [["Master", "VOLUME"], ["Music", "MUSIC"], ["SFX", "SOUND FX"], ["Voice", "GRUNTS"]]
 
 var polish: GamePolish
 var _was_mouse := Input.MOUSE_MODE_CAPTURED
@@ -36,8 +36,8 @@ func _ready() -> void:
 	v.add_child(UiTheme.title_label("PAUSED", 64, UiTheme.YELLOW))
 	v.add_child(_button("RESUME", UiTheme.LIME, close))
 	v.add_child(_button("CONTROLS", UiTheme.YELLOW, func(): polish.prompt_bar.show_help(not polish.prompt_bar.help.visible)))
-	for s in SLIDERS:
-		v.add_child(_slider(s[0], s[1]))
+	v.add_child(_button("SETTINGS", UiTheme.PINK, _open_settings.bind("video")))
+	v.add_child(_button("FLATBURRITO CUSTOM KEYBINDS", UiTheme.ORANGE, _open_settings.bind("keybinds")))
 	if CoopNet.is_online():
 		CoopVoice.add_pause_rows(self, v)   # voice chat: friends volume, mic mode, mute
 		v.add_child(_button("SAVE & LEAVE THE GYM", UiTheme.CYAN, _leave_coop))
@@ -47,7 +47,8 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE):
+	var back := visible and Keybinds.pressed(event, &"ui_cancel")
+	if not (Keybinds.pressed(event, &"ui_pause") or back):
 		return
 	if visible:
 		close()
@@ -75,6 +76,11 @@ func close() -> void:
 	polish.prompt_bar.show_help(false)
 	Input.mouse_mode = _was_mouse
 	Audio.save_settings()
+
+
+func _open_settings(tab: String) -> void:
+	var scr := GameSettingsScreen.new(tab)
+	add_child(scr)
 
 
 func _save() -> void:
@@ -119,27 +125,3 @@ func _button(text: String, color: Color, cb: Callable) -> Button:
 		Audio.play(&"ui_click")
 		cb.call())
 	return b
-
-
-func _slider(bus: String, label: String) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	var l := Label.new()
-	l.text = label
-	l.custom_minimum_size.x = 150
-	l.add_theme_font_size_override("font_size", 22)
-	l.add_theme_color_override("font_color", UiTheme.CREAM)
-	row.add_child(l)
-	var s := HSlider.new()
-	s.min_value = 0.0
-	s.max_value = 1.0
-	s.step = 0.05
-	s.custom_minimum_size = Vector2(270, 32)
-	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	s.value = Audio.get_bus_volume(bus)
-	s.value_changed.connect(func(v):
-		Audio.set_bus_volume(bus, v)
-		if bus != "Music":
-			Audio.play(&"ui_click"))
-	row.add_child(s)
-	return row

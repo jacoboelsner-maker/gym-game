@@ -7,7 +7,7 @@ signal left_game
 
 const UiTheme = preload("res://modules/ui-hud/ui/theme/ui_theme.gd")
 const UiFx = preload("res://modules/ui-hud/ui/theme/ui_fx.gd")
-const SettingsMenu = preload("res://modules/ui-hud/ui/menus/settings_menu.gd")
+const SettingsMenu = preload("res://game/settings/settings_screen.gd")   # the full settings + FlatBurrito Custom Keybinds screen
 
 var _panel: PanelContainer
 var _box: VBoxContainer
