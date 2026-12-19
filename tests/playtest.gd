@@ -3,6 +3,7 @@ extends Node
 ## player would: lift, eat, pose, work, shop, sleep, save and reload, pull an
 ## all-nighter, mash keys. Looks for crashes, softlocks, save/load drift and odd stats.
 ## Run: godot --headless --path . res://tests/playtest.tscn -- --days=30
+## Add --bots=3 to play the same days with AI swole mates in the crew.
 ## Also check the output for "SCRIPT ERROR" lines (crashes print those, not FAIL).
 
 const SAVE := "user://playtest_save.json"
@@ -27,13 +28,20 @@ func pass_(what: String) -> void:
 func _ready() -> void:
 	await get_tree().process_frame
 	var days := 30
+	var bots := 0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--days="):
 			days = int(a.trim_prefix("--days="))
+		elif a.begins_with("--bots="):
+			bots = int(a.trim_prefix("--bots="))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SHOP_SAVE))
 	UiBus.feed_message.connect(func(t, _c): last_feed = t)
 	await _boot()
+	if bots > 0:
+		game.mates.set_count(bots)
+		for i in 10: await get_tree().process_frame
+		check(game.mates.mates.size() == bots, "%d swole mate bots joined" % bots)
 	check(hud.get_node_or_null("Tutorial") != null or game.get("tutorial") != null, "first-day tutorial exists")
 
 	# --- normal days: lift at every station, eat, pose, press N -------------------
@@ -48,14 +56,11 @@ func _ready() -> void:
 					sets += 1
 		# A normal day's eating from the fridge (~2,500 kcal, about an hour of the clock):
 		# chicken x3 plus breakfast, lunch, dinner and a snack.
-		for food in ["oats_pb", "boiled_chicken", "chicken_rice_box", "boiled_chicken", "pb_sandwich", "boiled_chicken", "eggs_6"]:
+		for food in ["oats_pb", "boiled_chicken", "chicken_rice_box", "boiled_chicken", "pb_sandwich", "boiled_chicken", "protein_shake"]:
 			await _eat(food)
 		await _pose()
 		check(not player.input_locked, "day %d: player can walk after the mirror" % start_day)
-		if start_day % 2 == 0:
-			var m: int = Shop.get_money(game.PID)
-			await _key(KEY_J)
-			check(Shop.get_money(game.PID) > m or game.sim.hours_left_today() < 4.0, "day %d: J pays for a shift" % start_day)
+		check(game.loop.all_done() or game.sim.day != start_day, "day %d: LIFT, EAT and POSE goals all ticked" % start_day)
 		if start_day % 5 == 0 and game.sim.hours_left_today() > 2.0:
 			await _key(KEY_B)
 			check(game.shop_ui != null, "day %d: B opens the shop" % start_day)
@@ -228,6 +233,13 @@ func _go_to(station: String) -> void:
 			return
 
 
+func _bot_on(station: String) -> bool:
+	for n in get_tree().get_nodes_in_group("station_use_point"):
+		if n.get_meta("station", "") == station and game.mates and game.mates.spot_busy(n):
+			return true
+	return false
+
+
 ## Walks to a station, presses E, plays reps with a simulated player, racks with R.
 ## Returns true if a set with at least one rep happened.
 func _do_set(station: String, skill: float) -> bool:
@@ -242,7 +254,8 @@ func _do_set(station: String, skill: float) -> bool:
 	_go_to(station)
 	await _frames(3)
 	if game._target.get("station", "") != station:
-		check(false, "%s is targetable when standing on it" % station)
+		# A swole mate bot using this station blocks it on purpose.
+		check(_bot_on(station), "%s is targetable when standing on it" % station)
 		return false
 	await _key(KEY_E)
 	if not game.sim.is_set_active():

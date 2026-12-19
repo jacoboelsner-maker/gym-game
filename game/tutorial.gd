@@ -10,14 +10,14 @@ const UiFx = preload("res://modules/ui-hud/ui/theme/ui_fx.gd")
 
 ## [KEY] tokens are swapped for the player's real binds (FlatBurrito Custom Keybinds).
 const STEPS := [
-	{id = "moved", text = "WELCOME TO THE GARAGE\n[WASD] to walk, Shift to run. Click the window, then move the mouse to look around."},
-	{id = "set_started", text = "LIFT SOMETHING\nWalk up to the BENCH (or any station) and press [E].\n[UP/DOWN] changes the weight first."},
+	{id = "moved", text = "WELCOME TO THE GARAGE\nEvery day: LIFT, EAT, POSE, then vote for the SWOLELORD.\nWASD to walk, Shift to run.\nClick the window, then move the mouse to look."},
+	{id = "set_started", text = "LIFT\nWalk up to the BENCH (or any station) and press [E].\n[UP/DOWN] changes the weight first."},
 	{id = "rep", text = "DO A REP\nMASH [@lift_push] to push the bar to the green line.\nHeavy reps get stuck halfway. Mash harder!\nThen HOLD [@lift_push] to lower it slowly."},
-	{id = "set_ended", text = "NICE REP\nKeep going until you fail, or press [@lift_rack] to rack the bar."},
-	{id = "ate", text = "REFUEL\nWalk to the fridge and press [E] to eat boiled chicken.\nProtein makes muscles grow overnight."},
-	{id = "posed", text = "ADMIRE YOURSELF\nWalk to the mirror and press [E] to pose.\nGood routines earn tips."},
-	{id = "money", text = "GET PAID, GET STUFF\n[J] works a 4-hour shift for cash. [B] opens the shop.\nBoth use up hours of your day."},
-	{id = "day", text = "CALL IT A DAY\nPress [N] (or the green button) to sleep.\nMuscles grow overnight. Every set and meal uses up the clock."},
+	{id = "set_ended", text = "NICE REP\nKeep going until you fail, or press [@lift_rack] to rack the bar.\n3 sets ticks off the LIFT goal (top right)."},
+	{id = "ate", text = "EAT\nWalk to the fridge and press [E]. [UP/DOWN] picks the food.\nProtein makes muscles grow overnight.\n3 protein meals ticks off EAT."},
+	{id = "posed", text = "POSE\nWalk to the mirror and press [E]. HOLD D F J K to flex,\nlet go in the GOLD, don't over-flex.\nGood posing gives you an edge at tonight's vote."},
+	{id = "money", text = "GET PAID\nEvery goal you tick pays cash. All three pays a bonus.\n[B] opens the shop (costs 1 hour of your day)."},
+	{id = "day", text = "CALL IT A DAY\nPress [N] (or the green button) when you're done.\nTonight the crew votes for the SWOLELORD,\nthen you sleep and the gains show up."},
 ]
 
 var active := false
@@ -83,13 +83,14 @@ func _show() -> void:
 	(get_node("VBoxContainer/Hint") as Label).text = "tip %d of %d    [%s] hide tips" % [step + 1, STEPS.size(), Keybinds.label("controls_card")]
 	visible = true
 	reset_size()
-	# Centred under the chaos bar; anchors keep it centred if the window resizes.
+	# Centred at the top (under the chaos bar if it's shown); anchors keep it centred.
 	anchor_left = 0.5
 	anchor_right = 0.5
 	offset_left = -size.x / 2.0
 	offset_right = size.x / 2.0
-	offset_top = 84.0
-	offset_bottom = 84.0 + size.y
+	var top := 84.0 if DailyLoop.SHOW_CHAOS_SLIDER else 16.0
+	offset_top = top
+	offset_bottom = top + size.y
 	UiFx.pop_in(self)
 
 
