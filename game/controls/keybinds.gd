@@ -47,10 +47,10 @@ const ACTIONS := [
 	["chaos_down", "Less chaos", "GYM STUFF", ["walk"], [KEY_MINUS], []],
 	["voice_talk", "Hold to talk (co-op voice chat)", "GYM STUFF", ["walk", "lift"], [KEY_T], [JOY_BUTTON_LEFT_STICK]],
 	# --- lifting a set
-	["lift_push", "MASH to push, HOLD to lower", "LIFTING A SET", ["lift"], [KEY_SPACE], [JOY_BUTTON_A]],
+	["lift_push", "MASH to push up, HOLD to lower", "LIFTING A SET", ["lift"], [KEY_SPACE], [JOY_BUTTON_A]],
 	["lift_left", "Left hand tap (curls, rows)", "LIFTING A SET", ["lift"], [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER]],
 	["lift_right", "Right hand tap (curls, rows)", "LIFTING A SET", ["lift"], [KEY_E], [JOY_BUTTON_RIGHT_SHOULDER]],
-	["lift_rack", "Rack the bar (end the set)", "LIFTING A SET", ["lift"], [KEY_R], [JOY_BUTTON_B]],
+	["lift_rack", "Finish the set (rack the bar)", "LIFTING A SET", ["lift"], [KEY_R], [JOY_BUTTON_B]],
 	# --- mirror posing
 	["solo_pose_0", "Pose lane 1", "MIRROR POSING", ["pose"], [KEY_D, KEY_LEFT, KEY_1], [JOY_BUTTON_X]],
 	["solo_pose_1", "Pose lane 2", "MIRROR POSING", ["pose"], [KEY_F, KEY_DOWN, KEY_2], [JOY_BUTTON_A]],

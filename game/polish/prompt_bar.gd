@@ -77,15 +77,20 @@ func _process(_delta: float) -> void:
 		text = ""
 	elif sim and sim.is_set_active():
 		var alt: bool = TapLift.style_for(str(polish.game.get("_set_lift"))) == TapLift.Style.ALTERNATE
-		text = "[Q] [E] alternate    [SPACE] hold to lower    [R] rack it" if alt else "[SPACE] mash, then hold to lower    [R] rack it"
+		text = "[Q] [E] left, right    [SPACE] hold to lower    [R] finish set" if alt else "[SPACE] mash it up, then hold to lower    [R] finish set"
 		if TapLift.hold_to_mash:
-			text = "[SPACE] HOLD to push, let go, hold to lower    [R] rack it"
+			text = "[SPACE] HOLD to push it up, keep holding to lower    [R] finish set"
+		if polish.game.get("_rep_ready"):
+			text = "[SPACE] another rep    [R] finish set"
+		elif polish.game.get("_howto"):
+			text = "[SPACE] got it    [R] finish set"
 		text = Keybinds.translate(text, "lift")
 	elif pl and pl.get("held") != null:
 		text = "[LMB] THROW    [E] DROP"
 	elif text == "" and pl and pl.has_method("_nearest_prop") and not pl.get("is_ragdoll") and pl._nearest_prop(1.7) != null:
 		text = "[E] PICK UP"
 	visible = not (polish.title and polish.title.visible)
+	help_hint.visible = polish.game.get("mirror") == null   # it sat on the flex-off's pose list
 	if not (sim and sim.is_set_active()):
 		text = Pad.translate(text)
 	if Pad.using_pad != _help_pad:

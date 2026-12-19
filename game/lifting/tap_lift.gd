@@ -11,7 +11,9 @@ extends GSRepMinigame
 ##          Your grip/stamina meter drains while you're under the bar.
 ##          Heavy reps get a sticking point halfway up: the bar sinks harder,
 ##          everything shakes. That's the struggle.
-##   LOWER  hold A / SPACE to lower under control, let go in the green.
+##   LOWER  hold A / SPACE and the bar comes down slowly. Let go and it falls.
+##          Hold it all the way to the bottom for perfect form. No timing window:
+##          the rep ends by itself when the bar is back down.
 ## result = {success, form, brace, lift, lower, dropped, difficulty} like before,
 ## so GymSim.commit_rep scores it the same way. Only how a rep is played changed.
 
@@ -32,6 +34,8 @@ const DRAIN_HEAVY := 0.15
 const FUMBLE_COST := 0.03           # same hand twice on an alternate lift
 const LOCKOUT_PAUSE := 0.3          # beat at the top before lowering takes input
 const MIN_TAP_GAP := 0.025          # ignore key bounce
+const LOWER_WAIT_SEC := 1.2         # bar hangs at the top this long before it falls by itself
+const DROP_SPEED := 3.0             # letting go: the bar falls this many times faster than a slow lower
 
 ## Set from Settings (mash difficulty / hold to mash). How far each tap pushes,
 ## and whether holding the push button taps for you.
@@ -66,6 +70,8 @@ var last_side := -1
 var tap_flash := 0.0                # 1 right after a good tap, fades
 var fumble_flash := 0.0
 var gassed := false                 # stamina ran out this rep
+var drop_time := 0.0                # seconds the bar spent falling (not held) on the way down
+var hanging := false                # at the top, waiting for the player to start lowering
 var _pending := 0.0
 var _phase_t := 0.0
 var _last_tap_t := -1.0
@@ -89,6 +95,8 @@ func start(p_difficulty: float, p_technique: float) -> void:
 	tap_flash = 0.0
 	fumble_flash = 0.0
 	gassed = false
+	drop_time = 0.0
+	hanging = false
 	_pending = 0.0
 	_phase_t = 0.0
 	_last_tap_t = -1.0
@@ -128,7 +136,7 @@ func press_side(side: int) -> void:
 func release() -> void:
 	_push_held = false
 	if phase == Phase.LOWER:
-		super.release()
+		lower_held = false   # let go: the bar starts to fall until you hold again
 
 
 func _tap(good: bool) -> void:
@@ -160,22 +168,35 @@ func update(delta: float) -> void:
 		Phase.LIFT:
 			_update_lift(delta)
 		Phase.LOWER:
-			shake = maxf(0.0, shake - delta * 3.0)
-			if _phase_t < LOCKOUT_PAUSE:
-				return
-			if hold_to_mash and _push_held and not lower_held and lower_time == 0.0:
-				lower_held = true    # still holding from the push: that starts the lower
-			if lower_held:
-				lower_time += delta
-				if lower_time > LOWER_TARGET_SEC + LOWER_TOLERANCE_SEC:
-					lower_held = false
-					lower_score = 0.0
-					_finish_rep(true, false)
-			else:
-				lower_wait += delta
-				if lower_wait > LOWER_GRACE_SEC:
-					lower_score = 0.0
-					_finish_rep(true, true)
+			_update_lower(delta)
+
+
+## Hold to lower: the bar comes down on the same track it went up. Held time
+## is "controlled", time spent falling is not. Ends when the bar is at the bottom.
+func _update_lower(delta: float) -> void:
+	shake = maxf(0.0, shake - delta * 3.0)
+	if _phase_t < LOCKOUT_PAUSE:
+		return
+	if _push_held and not lower_held:
+		lower_held = true    # still holding from the last tap (or hold-to-mash): that lowers it
+	if lower_held:
+		hanging = false
+		lower_time += delta
+	elif lower_time == 0.0 and drop_time == 0.0 and lower_wait < LOWER_WAIT_SEC:
+		hanging = true       # bar sits at the top for a moment, waiting for the hold
+		lower_wait += delta
+		return
+	else:
+		hanging = false
+		drop_time += delta
+	var travelled := (lower_time + drop_time * DROP_SPEED) / LOWER_TARGET_SEC
+	bar = clampf(1.0 - travelled, 0.0, 1.0)
+	lift_pos = bar
+	if travelled >= 1.0:
+		var controlled := clampf(lower_time / LOWER_TARGET_SEC, 0.0, 1.0)
+		lower_score = controlled
+		lower_held = false
+		_finish_rep(true, controlled < 0.3)
 
 
 func _update_lift(delta: float) -> void:
@@ -221,6 +242,7 @@ func _update_lift(delta: float) -> void:
 			# Light enough to survive: an ugly grind that still counts.
 			lift_score = 0.2
 			bar = 1.0
+			locked_out.emit()
 			_enter(Phase.LOWER)
 
 
@@ -250,21 +272,25 @@ func _finish_rep(success: bool, dropped: bool) -> void:
 	_finish(success, dropped)
 
 
-## What the HUD should say right now. Tokens in [] become key caps / pad buttons.
+## What the HUD should say right now (the big word under the button).
 func hint() -> String:
 	match phase:
 		Phase.BRACE:
 			return "GET SET..."
 		Phase.LIFT:
 			if struggling:
-				return "STUCK! MASH!!"
+				return "STUCK! MASH HARDER!"
 			if stamina < 0.25:
-				return "GASSING OUT!"
-			return "PUSH!"
+				return "OUT OF BREATH!"
+			return "PUSH IT UP!"
 		Phase.LOWER:
 			if _phase_t < LOCKOUT_PAUSE:
-				return "LOCKOUT!"
-			return "HOLD TO LOWER" if not lower_held else "slooowly..."
+				return "TOP!"
+			if lower_held:
+				return "slooowly..."
+			if hanging or lower_time == 0.0 and drop_time == 0.0:
+				return "NOW HOLD IT"
+			return "IT'S FALLING! HOLD!"
 	return ""
 
 
