@@ -650,7 +650,7 @@ func _open_shop() -> void:
 	player.input_locked = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hud.set_prompt("")
-	UiBus.feed_message.emit("Shop trip (1 hour). B or Esc to leave.", Color.WHITE)
+	UiBus.feed_message.emit("Shop trip (1 hour). %s or %s to leave." % [Keybinds.label("open_shop"), "B" if Pad.using_pad else "Esc"], Color.WHITE)
 
 
 func _close_shop() -> void:
@@ -659,6 +659,7 @@ func _close_shop() -> void:
 	shop_ui = null
 	_shop_layer = null
 	player.input_locked = false
+	player.no_flop_until = Time.get_ticks_msec() + 300   # B leaves the shop and is also flop
 	Shop.save_game(shop_save_path)
 
 
