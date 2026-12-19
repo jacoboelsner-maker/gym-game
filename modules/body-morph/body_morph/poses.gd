@@ -51,17 +51,18 @@ const POSES := {
 	# --- Station lifts. Extra keys:
 	#   "body_rot" (degrees) / "body_pos" (metres): move the whole body, e.g. lie on the bench.
 	#   "feet": where the feet stand (character root space, planted on the floor).
+	#   "feet_wide": extra metres each foot moves out sideways (straddle a bench).
 	#   "hang": 1 = legs dangle instead (feet offset in body space), for the pull-up.
 	#   "prop": "dumbbell" or "barbell" (the bar sits between the hands).
-	"squat_up": {"shoulder": Vector3(0, 48, 68), "elbow": Vector3(0, 0, 122), "wrist": Vector3(0, 0, 10),
+	"squat_up": {"shoulder": Vector3(0, 68, 50), "elbow": Vector3(0, 0, 135), "wrist": Vector3(0, 0, 10),
 		"chest": Vector3(-4, 0, 0), "hips_offset": Vector3.ZERO, "mouth": 0.3, "brow": 0.3, "prop": "barbell"},
-	"squat_down": {"shoulder": Vector3(0, 48, 68), "elbow": Vector3(0, 0, 122), "wrist": Vector3(0, 0, 10),
+	"squat_down": {"shoulder": Vector3(0, 68, 50), "elbow": Vector3(0, 0, 135), "wrist": Vector3(0, 0, 10),
 		"spine": Vector3(30, 0, 0), "chest": Vector3(4, 0, 0), "head": Vector3(-28, 0, 0),
 		"hips_offset": Vector3(0, -0.4, -0.22), "mouth": 1.0, "brow": 1.0, "tremble": 0.5, "prop": "barbell"},
-	"bench_up": {"body_rot": Vector3(-90, 0, 0), "body_pos": Vector3(0, 0.64, 1.22), "feet": Vector3(0, 0, 0.88),
+	"bench_up": {"body_rot": Vector3(-90, 0, 0), "body_pos": Vector3(0, 0.64, 1.22), "feet": Vector3(0, 0, 0.62), "feet_wide": 0.19,
 		"shoulder": Vector3(-88, 0, 14), "elbow": Vector3(-4, 0, 0), "head": Vector3(6, 0, 0),
 		"mouth": 0.4, "brow": 0.4, "prop": "barbell"},
-	"bench_down": {"body_rot": Vector3(-90, 0, 0), "body_pos": Vector3(0, 0.64, 1.22), "feet": Vector3(0, 0, 0.88),
+	"bench_down": {"body_rot": Vector3(-90, 0, 0), "body_pos": Vector3(0, 0.64, 1.22), "feet": Vector3(0, 0, 0.62), "feet_wide": 0.19,
 		"shoulder": Vector3(-18, 0, 74), "elbow": Vector3(-98, 0, 0), "head": Vector3(10, 0, 0),
 		"chest": Vector3(-5, 0, 0), "mouth": 1.0, "brow": 1.0, "tremble": 0.8, "prop": "barbell"},
 	"deadlift_down": {"body_pos": Vector3(0, 0, 0.1), "hips_offset": Vector3(0, -0.3, -0.2),

@@ -62,7 +62,7 @@ func _apply(n: float) -> void:
 	bulb_mat.emission_energy_multiplier = lerpf(0.3, 4.0, n)
 	lamp_pools.set_shader_parameter("strength", 0.9 * n)
 	porch_pools.set_shader_parameter("strength", 0.6 * n)
-	door_pool.set_shader_parameter("strength", lerpf(0.08, 0.7, n))
+	door_pool.set_shader_parameter("strength", lerpf(0.08, 0.95, n))
 
 
 ## Clouds pick up the sky's horizon colour (pink at sunset) and go dim at night.
