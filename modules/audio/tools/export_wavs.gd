@@ -24,5 +24,19 @@ func _initialize() -> void:
 	for i in a.size():
 		mix[i] = a[i] + b[i]
 	GymDsp.to_stream(GymDsp.normalize(mix, 0.9), true).save_to_wav(dir + "/music_gym_loop_full.wav")
+	# Full playlist tracks (base + hype mixed), what the game plays in order.
+	var tdir := dir + "/tracks"
+	DirAccess.make_dir_recursive_absolute(tdir)
+	for i in GymMusicTracks.count():
+		var st := GymMusicTracks.style_for(i)
+		var tr := GymMusicSynth.generate(int(st["seed"]), st)
+		var tb: PackedFloat32Array = tr["base"]
+		var th: PackedFloat32Array = tr["hype"]
+		var tm := PackedFloat32Array()
+		tm.resize(tb.size())
+		for j in tb.size():
+			tm[j] = tb[j] + th[j]
+		var fname := "%s/%02d_%s_%s.wav" % [tdir, i + 1, st["mood"], String(st["name"]).to_lower().replace(" ", "_").replace("'", "")]
+		GymDsp.to_stream(GymDsp.normalize(tm, 0.9), false).save_to_wav(fname)
 	print("Wrote WAVs to ", dir)
 	quit()

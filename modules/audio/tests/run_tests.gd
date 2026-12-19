@@ -116,6 +116,56 @@ func _run() -> void:
 	mgr.set_music_intensity(1.0, 0.0)
 	check(absf(mgr.get_music_intensity() - 1.0) < 0.001, "music intensity set")
 
+	# Playlist: several different, finite tracks with real song forms.
+	check(GymMusicTracks.count() >= 5, "playlist has at least 5 tracks")
+	var lengths := {}
+	var first_samples := []
+	var moods := {}
+	for i in GymMusicTracks.count():
+		var st := GymMusicTracks.style_for(i)
+		var tr := GymMusicSynth.generate(int(st["seed"]), st)
+		var tb: PackedFloat32Array = tr["base"]
+		check(tb.size() == (tr["hype"] as PackedFloat32Array).size(), "track %d stems same length" % i)
+		check(GymDsp.peak(tb) > 0.3, "track %d audible" % i)
+		check(tb.size() / GymDsp.RATE > 45.0, "track %d is long (%.0f s)" % [i, tb.size() / GymDsp.RATE])
+		check(String(st["form"]).length() <= int(st["bars"]), "track %d form fits bars" % i)
+		check(absf(tb[tb.size() - 1]) < 0.01, "track %d ends quietly" % i)
+		lengths[tb.size()] = true
+		first_samples.append(tb.slice(int(tb.size() * 0.3), int(tb.size() * 0.3) + 4000))
+		moods[st["mood"]] = true
+	check(lengths.size() >= 4, "tracks have varied lengths")
+	check(moods.has("day") and moods.has("calm") and moods.has("night"), "tracks cover day, calm and night moods")
+	for a in first_samples.size():
+		for b in range(a + 1, first_samples.size()):
+			check(first_samples[a] != first_samples[b], "tracks %d and %d differ" % [a, b])
+
+	# Shuffle bag: all tracks before a repeat, never the same track twice in a row.
+	var waited2 := 0.0
+	while mgr._tracks.size() < GymMusicTracks.count() and waited2 < 60.0:
+		await create_timer(0.2).timeout
+		waited2 += 0.2
+	var seen := {}
+	var prev := -1
+	var repeat_ok := true
+	for k in GymMusicTracks.count() * 3:
+		mgr._last_track = prev
+		var pick: Dictionary = mgr._pick_track()
+		if int(pick["index"]) == prev:
+			repeat_ok = false
+		if k < GymMusicTracks.count() * 2:
+			seen[int(pick["index"])] = true
+		prev = int(pick["index"])
+	check(repeat_ok, "never the same track twice in a row")
+	check(seen.size() == GymMusicTracks.count(), "every track gets played (shuffle bag)")
+	mgr.set_music_mood("night", false)
+	var night_ok := true
+	for k in 12:
+		var pk: Dictionary = mgr._pick_track()
+		if pk["mood"] == "day":
+			night_ok = false
+	check(night_ok, "night mood never picks upbeat day tracks")
+	mgr.set_music_mood("any", false)
+
 	print("Music render time: %d ms" % music_ms)
 	print("%d checks, %d failures" % [checks, failures])
 	print("PASS" if failures == 0 else "FAILED")

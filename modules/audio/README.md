@@ -146,3 +146,10 @@ Also save a copy of each pack's license file into a `licenses/` folder. If Steam
 - **$0 to $50:** a ZapSplat Premium month only if you need cleaner WAVs of specific things.
 - **$150 to $400:** commission 3 to 5 short, stream-safe gym music loops. Music sets the comedy tone more than anything else, so it's the one audio item worth spending on.
 - Record the **grunts yourselves** (you and friends, with a phone in a closet). Real silly grunts are funnier than any library's and cost nothing.
+
+## Music playlist (less repetitive music)
+- `audio/music_tracks.gd` lists 7 different code-made tracks (own key, tempo, groove, song form: intro, verse, chorus, breakdown), 60-80 s each.
+- `Audio` plays them in a shuffle-bag order (every track before a repeat, never the same one twice in a row) with a quiet 5-14 s gap between tracks.
+- Moods: `Audio.set_music_mood("day" | "night" | "any")`. The polish day/night code sets "night" from 19:00 to 05:00; it takes effect at the next track. `Audio.skip_music()` fades to the next track.
+- Hype layer (`set_music_intensity`) still works on every track.
+- Listen without Godot: run `tools/export_wavs.gd`; tracks land in `preview_wavs/tracks/` (not committed, ~20 MB).
