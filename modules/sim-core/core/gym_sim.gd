@@ -64,6 +64,20 @@ static var TRAINING_KCAL_SCALE := 0.4
 const FATIGUE_PER_REP := 2.4        # scaled by intensity, share and form
 const FATIGUE_AWAKE_RECOVERY := 0.8 # per hour
 const FATIGUE_SLEEP_RECOVERY := 7.0 # per hour of perfect sleep
+## ENERGY ("the gas tank"). TUNING guesses (static so tuning scripts can try
+## values). With a full tank and no food a day fits about 12 normal sets; eating
+## refills it, so a fed day fits about 16-18. The day clock fits 32.
+static var ENERGY_PER_SET := 3.0          # flat cost of a set, on top of the per-rep cost
+static var ENERGY_PER_REP := 0.6          # x relative intensity, per attempted rep
+static var ENERGY_AWAKE_PER_HOUR := 2.0   # just being awake (was 3.5)
+static var FOOD_ENERGY_PER_KCAL := 0.02   # 500 kcal meal = +10 energy
+static var FOOD_ENERGY_MAX_PER_MEAL := 15.0
+const LOW_ENERGY := 25.0                  # below this you're "running on fumes"
+const FUMES_STIMULUS_MIN := 0.6           # at 0 energy a set only counts 60%
+## Muscle fatigue bands for the "fresh / tired / cooked" labels. Stimulus already
+## shrinks with fatigue (see commit_rep), cooked muscles make "junk sets".
+const FATIGUE_TIRED := 45.0
+const FATIGUE_COOKED := 75.0
 const PROTEIN_G_PER_KG := 2.0
 const DETRAIN_AFTER_DAYS := 7
 const DETRAIN_PER_DAY := 0.002
@@ -240,6 +254,31 @@ func current_1rm(lift_id: String) -> float:
 	return base_1rm(lift_id) * mult * mod("strength_mult", 1.0)  # creatine, steroids
 
 
+## "fresh", "tired" or "cooked" for one muscle group, from its fatigue.
+func muscle_state(group: String) -> String:
+	var f := float(muscles.get(group, {}).get("fatigue", 0.0))
+	if f >= FATIGUE_COOKED:
+		return "cooked"
+	if f >= FATIGUE_TIRED:
+		return "tired"
+	return "fresh"
+
+
+## Share of a set's growth you keep at today's energy: 1.0 above LOW_ENERGY,
+## sliding to FUMES_STIMULUS_MIN at an empty tank.
+func fumes_mult() -> float:
+	if energy >= LOW_ENERGY:
+		return 1.0
+	return lerpf(FUMES_STIMULUS_MIN, 1.0, energy / LOW_ENERGY)
+
+
+## Rough energy a set costs (for prompts): flat cost + reps + half an hour awake.
+func set_energy_estimate(lift_id: String, weight_kg: float) -> float:
+	var rel := weight_kg / maxf(0.1, current_1rm(lift_id))
+	var reps := clampf(max_reps_at(rel) - 1.0, 1.0, 15.0)
+	return ENERGY_PER_SET + ENERGY_PER_REP * rel * reps + ENERGY_AWAKE_PER_HOUR * ACTIVITY_HOURS["set"]
+
+
 static func epley_e1rm(weight: float, reps: int) -> float:
 	if reps <= 0:
 		return 0.0
@@ -285,7 +324,9 @@ func start_set(lift_id: String, weight_kg: float) -> Dictionary:
 		"rel": weight_kg / max(0.1, current_1rm(lift_id)),
 		"rir_penalty": 0.0, "stimulus": 0.0, "failed": false, "injury": {},
 		"stim_by_muscle": {}, "fatigue_by_muscle": {},
+		"energy_before": energy,
 	}
+	energy = maxf(0.0, energy - ENERGY_PER_SET)
 	set_started.emit(lift_id, weight_kg)
 	return {"ok": true, "reason": "", "relative_intensity": _set["rel"]}
 
@@ -331,7 +372,7 @@ func commit_rep(rep: Dictionary) -> Dictionary:
 		var add := FATIGUE_PER_REP * rel * float(shares[g]) * (1.5 - 0.5 * form) * mod("fatigue_rate_mult", 1.0)
 		muscles[g]["fatigue"] = minf(100.0, float(muscles[g]["fatigue"]) + add)
 		_set["fatigue_by_muscle"][g] = float(_set["fatigue_by_muscle"].get(g, 0.0)) + add
-	energy = maxf(0.0, energy - 0.6 * rel)
+	energy = maxf(0.0, energy - ENERGY_PER_REP * rel)
 	training_kcal_today += (6.0 * rel + 2.0) * TRAINING_KCAL_SCALE
 
 	# Injury check (rare). Bad form + fatigue + heavy + failure multiply risk.
@@ -357,7 +398,7 @@ func commit_rep(rep: Dictionary) -> Dictionary:
 		var stim := form * proximity * intensity_gate
 		for g in shares.keys():
 			var fatigue_mult := 1.0 - float(muscles[g]["fatigue"]) / 130.0
-			var s := stim * float(shares[g]) * fatigue_mult
+			var s := stim * float(shares[g]) * fatigue_mult * fumes_mult()
 			_set["stim_by_muscle"][g] = float(_set["stim_by_muscle"].get(g, 0.0)) + s
 		_set["stimulus"] = float(_set["stimulus"]) + stim
 		if form < 0.4:
@@ -455,6 +496,10 @@ func end_set() -> Dictionary:
 		"stim_by_muscle": _set["stim_by_muscle"], "fatigue_by_muscle": _set["fatigue_by_muscle"],
 		"prs": prs, "injury": _set["injury"], "relative_intensity": rel,
 		"grade": _grade(avg_form),
+		"energy_used": float(_set.get("energy_before", energy)) - energy,
+		"prime": _prime_mover(lift_id),
+		"prime_state": muscle_state(_prime_mover(lift_id)),
+		"on_fumes": energy < LOW_ENERGY,
 	}
 	_set = {}
 	# Clear the set before time passes: passing out at 2 AM ends the day, and
@@ -543,6 +588,7 @@ func eat(food_id: String, servings: int = 1, speed_skill: float = 0.5) -> Dictio
 		stomach = maxf(0.0, stomach - DIGEST_PER_HOUR * 0.1)  # digest a bit between servings
 		stomach += float(f["volume"])
 		kcal_today += float(f["kcal"])
+		energy = minf(100.0, energy + minf(FOOD_ENERGY_MAX_PER_MEAL, float(f["kcal"]) * FOOD_ENERGY_PER_KCAL))
 		protein_today += float(f["protein"])
 		var chicken_fatigue := 0.0
 		if is_chicken:
@@ -617,7 +663,7 @@ func pass_time(hours: float) -> void:
 	hour += hours
 	stomach = maxf(0.0, stomach - DIGEST_PER_HOUR * hours)
 	bloat = maxf(0.0, bloat - BLOAT_DECAY_PER_HOUR * hours)
-	energy = maxf(0.0, energy - 3.5 * hours)
+	energy = maxf(0.0, energy - ENERGY_AWAKE_PER_HOUR * hours)
 	for m in muscles.values():
 		m["fatigue"] = maxf(0.0, float(m["fatigue"]) - FATIGUE_AWAKE_RECOVERY * hours * mod("recovery_mult", 1.0))
 		m["pump"] = maxf(0.0, float(m["pump"]) - 0.25 * hours)
