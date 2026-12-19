@@ -17,7 +17,6 @@ var spring: SpringArm3D
 var camera: Camera3D
 var _yaw := 0.0
 var _pitch := -0.25
-var _step_t := 0.0
 var _last_stats := {}
 var _was_air := false
 var no_flop_until := 0   # msec; racking the bar uses the flop button by default
@@ -46,6 +45,9 @@ func _build_visual() -> void:
 	body.rotation.y = PI   # CartoonBody faces +Z, ChaosPlayer faces -Z
 	_visual.add_child(body)
 	LookDresser.dress(body, Looks.local_look)   # character creator look
+	body.motion.footstep.connect(func(_side):
+		if is_on_floor() and not is_ragdoll:
+			Audio.play(&"footstep", global_position, {"volume_db": -10.0}))
 
 
 func _build_camera() -> void:
@@ -136,15 +138,10 @@ func _process(delta: float) -> void:
 	if _npc_scan <= 0.0:
 		_npc_scan = 1.0
 		_ignore_npcs_for_camera()
-	var moving := Vector2(velocity.x, velocity.z).length() > 0.5 and is_on_floor() and not is_ragdoll
-	if moving:
-		body.position.y = absf(sin(Time.get_ticks_msec() * 0.012)) * 0.06
-		_step_t += delta * Vector2(velocity.x, velocity.z).length()
-		if _step_t > 1.6:
-			_step_t = 0.0
-			Audio.play(&"footstep", global_position, {"volume_db": -10.0})
-	else:
-		body.position.y = lerpf(body.position.y, 0.0, minf(1.0, delta * 10.0))
+	# Walk/run/jump animation lives in the body (body_motion.gd); just tell it
+	# what it can't see for itself.
+	body.grounded = 1 if is_on_floor() or is_ragdoll else 0
+	body.carrying = held != null
 	var air := not is_on_floor()
 	if _was_air and not air:
 		body.kick_jiggle(Vector3(0, -1.2, 0))
@@ -189,6 +186,8 @@ func toggle_blender_character() -> void:
 ## Tell the Blender character what's happening: set_start(station), rep,
 ## rep_fail, set_end, eat, sleep. Harmless if it isn't in use.
 func anim_event(kind: StringName, arg: Variant = "") -> void:
+	if kind == &"set_start":
+		body.begin_set(CartoonBodyPoses.STATION_LIFT.get(str(arg), "curl"))
 	if blender_char:
 		blender_char.call("event", kind, arg)
 

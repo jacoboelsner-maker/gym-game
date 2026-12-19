@@ -230,7 +230,7 @@ func _do_rep() -> void:
 		_end_lift(false)
 		return
 	var c := SwoleMateBrain.sim_rep(sim, personality)
-	var anim: String = {"squat": "squat", "deadlift": "squat", "bench": "press", "ohp": "press"}.get(plan["lift"], "curl")
+	var anim: String = {"squat": "squat", "deadlift": "deadlift", "bench": "bench", "ohp": "press", "row": "pullup"}.get(plan["lift"], "curl")
 	if c["success"]:
 		_reps_done += 1
 		body.do_rep(anim)
@@ -357,12 +357,10 @@ func _say(kind: String, lines: Array) -> void:
 	barked.emit(self, text, kind)
 
 
-func _bob(delta: float) -> void:
-	var moving := Vector2(velocity.x, velocity.z).length() > 0.5 and is_on_floor() and not is_ragdoll
-	if moving:
-		body.position.y = absf(sin(Time.get_ticks_msec() * 0.012 + color_index)) * 0.06
-	else:
-		body.position.y = lerpf(body.position.y, 0.0, minf(1.0, delta * 10.0))
+func _bob(_delta: float) -> void:
+	# The body animates its own walk (body_motion.gd); tell it about the floor.
+	body.grounded = 1 if is_on_floor() or is_ragdoll else 0
+	body.carrying = held != null
 
 
 ## For the posedown / crew HUD.

@@ -32,18 +32,14 @@ var swole := SwolelordPerks.new()
 ## Gym-level station id -> sim lift id + body animation.
 const STATIONS := {
 	"squat": {"lift": "squat", "anim": "squat"},
-	"bench": {"lift": "bench", "anim": "press"},
-	"deadlift": {"lift": "deadlift", "anim": "squat"},
+	"bench": {"lift": "bench", "anim": "bench"},
+	"deadlift": {"lift": "deadlift", "anim": "deadlift"},
 	"dumbbell": {"lift": "curl", "anim": "curl"},
-	"pullup": {"lift": "row", "anim": "curl"},
+	"pullup": {"lift": "row", "anim": "pullup"},
 }
 const USE_RANGE := 1.6
-## What's in the fridge (food ids from sim-core GSData or the content-data sheet).
-## Boiled chicken is first: it's the default and the star. Up/Down picks.
-const FRIDGE := [
-	"boiled_chicken", "chicken_rice_box", "seasoned_chicken", "eggs_6", "oats_pb",
-	"greek_yogurt", "pb_sandwich", "rice_bowl", "protein_shake", "banana", "black_coffee",
-]
+## What's in the fridge: the daily loop picks (game/daily_loop.gd). Up/Down picks.
+const FRIDGE := DailyLoop.FRIDGE
 var _fridge_pick := 0
 
 var level: Node3D
@@ -65,11 +61,9 @@ var _next_rep_in := -1.0
 var last_set: Dictionary = {}
 var _ragdoll_after_fail := false
 var _last_bark_ms := -100000
-var _goals: Array = [
-	{id = "sets", text = "Do 3 sets", progress = 0, target = 3, done = false},
-	{id = "chicken", text = "Eat 3 chicken breasts", progress = 0, target = 3, done = false},
-	{id = "pose", text = "Flex in the mirror", progress = 0, target = 1, done = false},
-]
+## Today's LIFT / EAT / POSE goals; each one pays cash (game/daily_loop.gd).
+var loop: DailyLoop
+var _goals: Array = DailyLoop.fresh_goals()
 
 
 func _ready() -> void:
@@ -90,6 +84,12 @@ func _ready() -> void:
 	else:
 		Looks.apply_start_build(sim)   # creator pick: skinny noodle or dad bod
 	sim.body_changed.connect(_on_body_changed)
+	loop = DailyLoop.new(save_path.get_basename() + "_loop.json")
+	if FileAccess.file_exists(save_path):
+		loop.load_for(sim.day)
+	else:
+		loop.reset(sim.day)   # new game: no leftover goals from an old save
+	_goals = loop.goals
 	_setup_shop()
 	sim.personal_record.connect(_on_pr)
 	UiBus.ui_sound.connect(func(kind): if kind in ["click", "hover", "back"]: Audio.play(&"ui_click"))
@@ -119,6 +119,7 @@ func _ready() -> void:
 	add_child(ui)
 	hud = HudScene.instantiate()
 	ui.add_child(hud)
+	hud.set_chaos_visible(DailyLoop.SHOW_CHAOS_SLIDER)
 	meter = RepMeter.new()
 	meter.game = mg
 	meter.player = player
@@ -247,7 +248,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if Keybinds.pressed(event, &"open_shop"):
 		_open_shop()
 	elif Keybinds.pressed(event, &"work_shift"):
-		_work_shift()
+		if DailyLoop.JOB_SHIFT:
+			_work_shift()
 	elif Keybinds.pressed(event, &"interact"):
 		if not _target.is_empty():
 			_interact()
@@ -288,8 +290,8 @@ func _interact() -> void:
 				player.body.kick_jiggle(Vector3(0, -0.5, 0.3))
 				Audio.play(&"eat_chomp", player.global_position)
 				player.anim_event(&"eat")
-				if "chicken" in f.get("tags", []):
-					_bump_goal("chicken")
+				if DailyLoop.is_protein_meal(f):
+					_bump_goal("eat")
 				tutorial.notify("ate")
 			else:
 				UiBus.feed_message.emit("Your stomach says no. Not one more bite.", Color("ff8a1f"))
@@ -457,9 +459,8 @@ func _on_day_flipped(day: int, reports: Dictionary) -> void:
 		UiBus.feed_message.emit("You slept. Nothing grew. Train, eat protein, sleep.", Color.WHITE)
 	else:
 		UiBus.feed_message.emit("Overnight gains: " + ", ".join(grown), Color("7cff4f"))
-	for goal in _goals:
-		goal.progress = 0
-		goal.done = false
+	loop.reset(sim.day)
+	_goals = loop.goals
 	_emit_goals()
 	_on_done_changed(false)
 	if posedown_enabled:
@@ -488,7 +489,6 @@ func _push_stats() -> void:
 		big += sim.base_1rm(id)
 		elite += float(GSData.lift(id)["elite_1rm"])
 	UiBus.stat_changed.emit("strength", 100.0 * big / elite, 100.0)
-	UiBus.stat_changed.emit("stamina", float(st["endurance"]) * 100.0, 100.0)
 	UiBus.stat_changed.emit("energy", float(st["energy"]), 100.0)
 	var n: Dictionary = st["nutrition"]
 	swole.today["kcal"] = maxf(float(swole.today["kcal"]), float(n["kcal"]))
@@ -499,16 +499,22 @@ func _push_stats() -> void:
 
 
 func _bump_goal(id: String) -> void:
-	for goal in _goals:
-		if goal.id == id:
-			goal.progress = mini(goal.progress + 1, goal.target)
-			goal.done = goal.progress >= goal.target
+	var r := loop.bump(id)
+	if int(r.pay) > 0:
+		Shop.earn(PID, int(r.pay), "daily goal")
+		Audio.play(&"purchase")
+		UiBus.feed_message.emit(str(r.text), Color("7cff4f"))
+		tutorial.notify("money")
 	_emit_goals()
 
 
-## Daily goals plus the event / weekly / plate-club notes from DayLife.
+## Daily goals plus today's event bonus and the next plate club from DayLife.
 func _emit_goals() -> void:
-	UiBus.goals_changed.emit(_goals + (life.board_goals() if life else []))
+	var extra: Array = life.board_goals() if life else []
+	if life and not DailyLoop.SHOW_WEEKLY_GOALS:
+		var weekly := life.goals.week_goals.map(func(g): return str(g["id"]))
+		extra = extra.filter(func(g): return not (str(g["id"]) in weekly))
+	UiBus.goals_changed.emit(_goals + extra)
 
 
 ## Loose Blender-made plates and dumbbells on the floor, as rigid bodies for chaos.
