@@ -275,7 +275,8 @@ func _build_equipment() -> void:
 	B.box(gym, Vector3(0.2, 0.25, 0.2), Vector3(4.8, 1.6, -3.45), Color("ffc93c"), {"name": "ChalkBucket"})
 	Props.whiteboard(gym, Vector3(-4.97, 1.65, -6.7), 90.0)
 	Props.mirror_wall(gym, Vector3(0, 0, -GARAGE_D + 0.05), 5.0, 2.2)
-	B.label(gym, "PUMP", Vector3(0, 3.0, -GARAGE_D + 0.06), P.NEON_PINK, 140, {"outline_size": 24})
+	# In front of the mirror frame (+0.09) and its ink outline, not in the glass plane (+0.06).
+	B.label(gym, "PUMP", Vector3(0, 3.0, -GARAGE_D + 0.16), P.NEON_PINK, 140, {"outline_size": 24})
 	var neon := OmniLight3D.new()
 	neon.position = Vector3(0, 2.9, -GARAGE_D + 0.5)
 	neon.light_color = P.NEON_PINK
@@ -295,7 +296,10 @@ func _build_equipment() -> void:
 	Props.loose_plate(gym, 10, Vector3(3.55, 0.22, -5.5))
 	Props.medicine_ball(gym, Vector3(2.45, 0.2, -11.5))
 	# Outside sign over the door. GUESS: "Iron District" is the GDD's draft working title.
-	B.label(self, "IRON DISTRICT", Vector3(0, 3.0, 0.24), Color("ffd23f"), 90, {"outline_size": 20}).name = "GymSign"
+	# z 0.34: the door-frame trim's front face is at z 0.24, and the ink outline
+	# around it grows up to 4 cm with distance. A sign at exactly 0.24 fought the
+	# trim for the same pixels, so letters blinked in and out as you walked up.
+	B.label(self, "IRON DISTRICT", Vector3(0, 3.06, 0.34), Color("ffd23f"), 90, {"outline_size": 20}).name = "GymSign"
 
 
 func _build_markers() -> void:

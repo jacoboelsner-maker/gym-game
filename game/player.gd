@@ -143,9 +143,14 @@ func _process(delta: float) -> void:
 	# Backed into a wall (or flopped against the fridge) the spring arm pulls
 	# the camera into your own head. Fade the body out instead of filling the
 	# screen with a giant close-up of skin.
-	var too_close := camera.global_position.distance_to(cam_pivot.global_position) < 0.75
-	if body.visible == too_close and not using_blender:
-		body.visible = not too_close
+	# Hide under 0.7 m, show again past 0.9 m: one cut-off made the body blink
+	# on and off while the camera spring wobbled around it.
+	var cam_d := camera.global_position.distance_to(cam_pivot.global_position)
+	if not using_blender:
+		if body.visible and cam_d < 0.7:
+			body.visible = false
+		elif not body.visible and cam_d > 0.9:
+			body.visible = true
 	_npc_scan -= delta
 	if _npc_scan <= 0.0:
 		_npc_scan = 1.0

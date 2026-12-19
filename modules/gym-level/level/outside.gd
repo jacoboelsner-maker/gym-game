@@ -17,7 +17,7 @@ static func build(root: Node3D) -> void:
 			continue
 		B.box(o, Vector3(rng.randf_range(1, 3), 0.01, rng.randf_range(1, 3)), p, P.GRASS_DARK, {"collide": false, "outline": false})
 	# Driveway + path
-	B.box(o, Vector3(8, 0.08, 8), Vector3(0, -0.04, 4), P.CONCRETE, {"outline": false, "name": "Driveway"})
+	B.box(o, Vector3(8, 0.08, 8), Vector3(0, -0.042, 4), P.CONCRETE, {"outline": false, "name": "Driveway"})   # 2 mm under the garage slab so the two tops don't fight
 	for z in [2.0, 4.0, 6.0]:
 		B.box(o, Vector3(8, 0.005, 0.04), Vector3(0, 0.002, z), Color("aaa49b"), {"collide": false, "outline": false})
 	# Sidewalks, curb, street
