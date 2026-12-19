@@ -538,11 +538,21 @@ func _joint(parent: Node3D, jname: String, pos: Vector3, spring := true) -> Node
 	return n
 
 
+## Small bits that sit inside the body's outline. Their shadow is hidden by the
+## torso's anyway, so skipping it saves draw calls (each shadow pass draws every caster).
+const NO_SHADOW_PARTS := ["ab_", "nose", "mouth", "eye_", "pupil_", "brow_", "ear_", "thumb_",
+	"sole_", "chin", "trap_", "pec_", "glute_", "headband"]
+
+
 func _part(parent: Node3D, pname: String, mesh: Mesh, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = pname
 	mi.mesh = mesh
 	mi.material_override = mat
+	for p in NO_SHADOW_PARTS:
+		if pname.begins_with(p):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			break
 	parent.add_child(mi)
 	_m[pname] = mi
 	return mi

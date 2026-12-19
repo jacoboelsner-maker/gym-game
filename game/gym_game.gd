@@ -149,6 +149,7 @@ func _ready() -> void:
 	# Camera feel, lighting, juice, prompts, start screen, sleep sequence, pause menu.
 	add_child(GamePolish.new(self))
 	add_child(GameWorld.new(self))   # backdrop, light and life around the garage (game/world/)
+	add_child(GraphicsQuality.new(self))   # Settings > Video: lighting effects level + FPS counter
 	CoopGame.attach_if_online(self)   # co-op glue (game/coop/), solo does nothing
 
 
