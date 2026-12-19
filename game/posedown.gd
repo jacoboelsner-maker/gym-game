@@ -76,7 +76,6 @@ var _dimmed: Array = []         # [light, old_energy]
 var _hidden: Array = []         # nodes we hid for the show
 var _old_cam: Camera3D
 var _online := false
-var _last_stick := 0.0
 var _is_host := true
 
 
