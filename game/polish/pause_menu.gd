@@ -8,6 +8,7 @@ const UiTheme = preload("res://modules/ui-hud/ui/theme/ui_theme.gd")
 
 var polish: GamePolish
 var _was_mouse := Input.MOUSE_MODE_CAPTURED
+var _skip_tut: Button
 
 
 func _init(p: GamePolish = null) -> void:
@@ -38,6 +39,8 @@ func _ready() -> void:
 	v.add_child(_button("CONTROLS", UiTheme.YELLOW, func(): polish.prompt_bar.show_help(not polish.prompt_bar.help.visible)))
 	v.add_child(_button("SETTINGS", UiTheme.PINK, _open_settings.bind("video")))
 	v.add_child(_button("FLATBURRITO CUSTOM KEYBINDS", UiTheme.ORANGE, _open_settings.bind("keybinds")))
+	_skip_tut = _button("SKIP TUTORIAL", UiTheme.CREAM, _skip_tutorial)
+	v.add_child(_skip_tut)
 	if CoopNet.is_online():
 		CoopVoice.add_pause_rows(self, v)   # voice chat: friends volume, mic mode, mute
 		v.add_child(_button("SAVE & LEAVE THE GYM", UiTheme.CYAN, _leave_coop))
@@ -63,6 +66,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func open() -> void:
 	visible = true
+	var guide = polish.game.get("guide")
+	_skip_tut.visible = guide != null and guide.active
 	_was_mouse = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	# In co-op the world keeps running: friends are still lifting.
@@ -99,6 +104,14 @@ func _open_settings(tab: String) -> void:
 					c.grab_focus.call_deferred()
 					break)
 	add_child(scr)
+
+
+## Guided tutorial (game/tutorial_mode.gd): unlock everything and play on.
+func _skip_tutorial() -> void:
+	var guide = polish.game.get("guide")
+	if guide:
+		guide.skip()
+	close()
 
 
 func _save() -> void:
