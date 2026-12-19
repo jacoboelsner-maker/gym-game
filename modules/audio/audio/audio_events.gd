@@ -42,4 +42,18 @@ const EVENTS := {
 	&"pose_flex": {"synth": [&"sparkle"], "bus": "SFX", "volume_db": -6.0, "pitch": [0.95, 1.1], "variants": 3, "cooldown_ms": 300, "max_voices": 2},
 	&"purchase": {"synth": [&"cash"], "bus": "UI", "volume_db": -4.0, "pitch": [1.0, 1.0], "variants": 1, "cooldown_ms": 100, "max_voices": 2},
 	&"ui_click": {"synth": [&"click"], "bus": "UI", "volume_db": -10.0, "pitch": [0.95, 1.05], "variants": 2, "cooldown_ms": 30, "max_voices": 3},
+
+	# Soft comedy layer (2026-12-19). Jacob's brief: subtle, slightly funny, never
+	# overstimulating. So these are all quiet (-12 dB or lower) with long cooldowns.
+	&"bar_unrack": {"synth": [&"clang"], "bus": "SFX", "volume_db": -16.0, "pitch": [0.7, 0.8], "variants": 2, "cooldown_ms": 800, "max_voices": 1},
+	&"bar_rack": {"synth": [&"clunk"], "bus": "SFX", "volume_db": -12.0, "pitch": [0.9, 1.05], "variants": 3, "cooldown_ms": 800, "max_voices": 1},
+	&"tap_fumble": {"synth": [&"squeak"], "bus": "SFX", "volume_db": -18.0, "pitch": [0.9, 1.15], "variants": 3, "cooldown_ms": 350, "max_voices": 1},
+	&"sad_womp": {"synth": [&"womp"], "bus": "SFX", "volume_db": -15.0, "pitch": [0.96, 1.04], "variants": 2, "cooldown_ms": 4000, "max_voices": 1},
+	&"ouch_slide": {"synth": [&"slide_down"], "bus": "SFX", "volume_db": -16.0, "pitch": [0.95, 1.05], "variants": 2, "cooldown_ms": 3000, "max_voices": 1},
+	&"soft_pop": {"synth": [&"pop"], "bus": "SFX", "volume_db": -15.0, "pitch": [0.85, 1.2], "variants": 3, "cooldown_ms": 250, "max_voices": 2},
+	&"notice_boop": {"synth": [&"boop"], "bus": "UI", "volume_db": -14.0, "pitch": [1.0, 1.0], "variants": 2, "cooldown_ms": 1500, "max_voices": 1},
+	&"small_win_toot": {"synth": [&"toot"], "bus": "SFX", "volume_db": -13.0, "pitch": [0.98, 1.02], "variants": 2, "cooldown_ms": 3000, "max_voices": 1},
+	&"yawn": {"synth": [&"yawn"], "bus": "Voice", "volume_db": -12.0, "pitch": [0.9, 1.1], "variants": 2, "cooldown_ms": 5000, "max_voices": 1},
+	&"snore": {"synth": [&"snore"], "bus": "Voice", "volume_db": -14.0, "pitch": [0.9, 1.05], "variants": 2, "cooldown_ms": 1200, "max_voices": 1},
+	&"soft_land": {"synth": [&"thud"], "bus": "SFX", "volume_db": -20.0, "pitch": [1.1, 1.3], "variants": 2, "cooldown_ms": 300, "max_voices": 1},
 }
