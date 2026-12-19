@@ -18,6 +18,8 @@ const DEFAULTS := {
 	"fps_cap": 0,                 # 0 = no cap
 	"render_scale": 1.0,          # 3D resolution, 0.5..1.0 (lower = faster)
 	"msaa": 2,                    # 0 / 2 / 4 / 8 anti-aliasing
+	"effects": "high",            # high / medium / low lighting effects (game/perf/graphics_quality.gd)
+	"show_fps": false,            # frames-per-second counter in the corner
 	"ui_scale": 1.0,
 	# feel
 	"screen_shake": 1.0,
