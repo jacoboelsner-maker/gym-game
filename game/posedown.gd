@@ -452,7 +452,7 @@ func _award(w: Dictionary) -> void:
 		return
 	if standings.is_empty():
 		standings = vote.standings()
-	prize_paid = SwolelordPerks.PRIZE
+	prize_paid = SwolelordPerks.PRIZE * (SwoleRank.BIG_SHOW_PRIZE_MULT if SwoleRank.is_big_show(day) else 1)
 	_side_awards()
 	night = perks.record_night(day, standings, local_id)
 	tally = perks.tally
@@ -790,6 +790,8 @@ func _draw_ui() -> void:
 	var o := _ui
 	var f := ThemeDB.fallback_font
 	var title := ("%s POSEDOWN" % theme["title"]) if theme.has("title") else "THE NIGHTLY POSEDOWN"
+	if SwoleRank.is_big_show(day):
+		title = "THE BIG SHOW: " + title
 	var sub := "Day %d: %s. Who is the SWOLELORD?" % [day, theme.get("title", "")]
 	match state:
 		"vote":

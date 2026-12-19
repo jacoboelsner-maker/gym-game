@@ -66,6 +66,8 @@ var loop: DailyLoop
 var _goals: Array = DailyLoop.fresh_goals()
 ## Tonight's posedown theme and its goal (game/night_theme.gd).
 var night_theme: NightTheme
+## Your rank right now (index into SwoleRank.RANKS), for rank-up messages.
+var _rank_i := -1
 
 
 func _ready() -> void:
@@ -153,6 +155,9 @@ func _ready() -> void:
 	UiBus.money_changed.emit(Shop.get_money(PID))
 	UiBus.feed_message.emit("Welcome to the garage. Walk up to a station and press E.", Color.WHITE)
 	UiBus.feed_message.emit(night_theme.banner(), Color("ffd166"))
+	if SwoleRank.is_big_show(sim.day):
+		UiBus.feed_message.emit(SwoleRank.big_show_banner(sim.day), Color("ff5d73"))
+	_check_rank()
 	_push_stats()
 	# Camera feel, lighting, juice, prompts, start screen, sleep sequence, pause menu.
 	add_child(GamePolish.new(self))
@@ -415,6 +420,7 @@ func _end_set() -> void:
 		swole.apply_hungry(sim, s)
 		if night_theme.on_set(s):
 			_theme_stepped()
+		_check_rank()
 		Audio.play(&"rep_complete")
 	Audio.set_music_intensity(0.0)
 	_weights.erase(_set_lift)
@@ -487,6 +493,9 @@ func _on_day_flipped(day: int, reports: Dictionary) -> void:
 	_goals = loop.goals
 	night_theme.reset(sim.day)   # tonight's posedown still reads yesterday's score
 	UiBus.feed_message.emit(night_theme.banner(), Color("ffd166"))
+	if SwoleRank.is_big_show(sim.day):
+		UiBus.feed_message.emit(SwoleRank.big_show_banner(sim.day), Color("ff5d73"))
+	_check_rank()   # overnight growth can rank you up
 	_emit_goals()
 	_on_done_changed(false)
 	if posedown_enabled:
@@ -541,7 +550,27 @@ func _emit_goals() -> void:
 		var weekly := life.goals.week_goals.map(func(g): return str(g["id"]))
 		extra = extra.filter(func(g): return not (str(g["id"]) in weekly))
 	var theme_note: Array = [night_theme.board_goal()] if night_theme else []
-	UiBus.goals_changed.emit(_goals + theme_note + extra)
+	var rank_note: Array = [SwoleRank.board_goal(SwoleRank.big3_total(sim))] if sim else []
+	UiBus.goals_changed.emit(_goals + theme_note + extra + rank_note)
+
+
+## Shop rule: some items wait for a rank (SwoleRank.RANKS). Only for our own player.
+func _shop_gate(pid: String, item_id: String) -> String:
+	if pid != PID or sim == null:
+		return ""
+	return SwoleRank.gate(item_id, SwoleRank.big3_total(sim))
+
+
+## Rank up? Tell the player once, with fanfare. The first call only remembers.
+func _check_rank() -> void:
+	var i := SwoleRank.index_for(SwoleRank.big3_total(sim))
+	if _rank_i >= 0 and i > _rank_i:
+		var r: Dictionary = SwoleRank.RANKS[i]
+		UiBus.feed_message.emit(SwoleRank.rank_up_text(r), Color("ffd166"))
+		Audio.play(&"personal_record")
+		Audio.play(&"crowd_cheer")
+	_rank_i = i
+	_emit_goals()
 
 
 ## The theme goal moved: tell the player, and send the new score to the crew.
@@ -655,6 +684,7 @@ func _setup_shop() -> void:
 			Audio.play(&"purchase")
 			UiBus.feed_message.emit("Bought: " + item_id.replace("_", " "), Color("7cff4f")))
 	Shop.item_used.connect(_on_item_used)
+	Shop.buy_gate = Callable(self, "_shop_gate")   # rank unlocks (game/swole_rank.gd)
 	# Supplements, gear and gym upgrades change the sim (strength, recovery, form...).
 	sim.modifier = func(stat: String, base: float) -> float: return Shop.get_stat(PID, stat, base)
 	# Shop timers (supplements, effects) follow the sim's clock.

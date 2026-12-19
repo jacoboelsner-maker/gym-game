@@ -29,6 +29,9 @@ var catalog: ShopCatalog
 var clock_hours: float = 0.0
 var crew: Dictionary = {}      # {money:int, owned:Array[String]}
 var players: Dictionary = {}   # player_id -> player state Dictionary
+## Optional extra rule from the game: func(player_id, item_id) -> String.
+## "" = allowed, anything else = the reason the shop shows (used for rank unlocks).
+var buy_gate: Callable = Callable()
 
 
 func _ready() -> void:
@@ -143,6 +146,10 @@ func can_buy(player_id: String, item_id: String, quantity: int = 1) -> Dictionar
 		return _fail("Not for sale")
 	if quantity < 1:
 		return _fail("Bad quantity")
+	if buy_gate.is_valid():
+		var why := str(buy_gate.call(player_id, item_id))
+		if why != "":
+			return _fail(why)
 	for req in it.requires:
 		if not (owns_crew_item(req) or get_count(player_id, req) > 0):
 			return _fail("Needs %s first" % catalog.get_item(req).name)
