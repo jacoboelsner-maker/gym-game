@@ -171,6 +171,8 @@ func _on_body_stats(pid: int, stats: Dictionary) -> void:
 
 func _send_body_stats() -> void:
 	var stats: Dictionary = game.player.body.get_stats_dict()
+	if game.get("night_theme"):
+		stats["theme_scores"] = game.night_theme.last_scores.duplicate()   # tonight's theme bonus
 	if stats == _last_sent_stats:
 		return
 	_last_sent_stats = stats.duplicate()

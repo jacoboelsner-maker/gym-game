@@ -64,6 +64,8 @@ var _last_bark_ms := -100000
 ## Today's LIFT / EAT / POSE goals; each one pays cash (game/daily_loop.gd).
 var loop: DailyLoop
 var _goals: Array = DailyLoop.fresh_goals()
+## Tonight's posedown theme and its goal (game/night_theme.gd).
+var night_theme: NightTheme
 
 
 func _ready() -> void:
@@ -90,6 +92,11 @@ func _ready() -> void:
 	else:
 		loop.reset(sim.day)   # new game: no leftover goals from an old save
 	_goals = loop.goals
+	night_theme = NightTheme.new(save_path.get_basename() + "_theme.json")
+	if FileAccess.file_exists(save_path):
+		night_theme.load_for(sim.day)
+	else:
+		night_theme.reset(sim.day)
 	_setup_shop()
 	sim.personal_record.connect(_on_pr)
 	UiBus.ui_sound.connect(func(kind): if kind in ["click", "hover", "back"]: Audio.play(&"ui_click"))
@@ -145,6 +152,7 @@ func _ready() -> void:
 	_emit_goals()
 	UiBus.money_changed.emit(Shop.get_money(PID))
 	UiBus.feed_message.emit("Welcome to the garage. Walk up to a station and press E.", Color.WHITE)
+	UiBus.feed_message.emit(night_theme.banner(), Color("ffd166"))
 	_push_stats()
 	# Camera feel, lighting, juice, prompts, start screen, sleep sequence, pause menu.
 	add_child(GamePolish.new(self))
@@ -302,6 +310,8 @@ func _interact() -> void:
 				player.anim_event(&"eat")
 				if DailyLoop.is_protein_meal(f):
 					_bump_goal("eat")
+					if night_theme.on_protein_meal():
+						_theme_stepped()
 				tutorial.notify("ate")
 			else:
 				UiBus.feed_message.emit("Your stomach says no. Not one more bite.", Color("ff8a1f"))
@@ -403,6 +413,8 @@ func _end_set() -> void:
 		_bump_goal("sets")
 		swole.today["sets"] = int(swole.today["sets"]) + 1
 		swole.apply_hungry(sim, s)
+		if night_theme.on_set(s):
+			_theme_stepped()
 		Audio.play(&"rep_complete")
 	Audio.set_music_intensity(0.0)
 	_weights.erase(_set_lift)
@@ -473,6 +485,8 @@ func _on_day_flipped(day: int, reports: Dictionary) -> void:
 		UiBus.feed_message.emit("Overnight gains: " + ", ".join(grown), Color("7cff4f"))
 	loop.reset(sim.day)
 	_goals = loop.goals
+	night_theme.reset(sim.day)   # tonight's posedown still reads yesterday's score
+	UiBus.feed_message.emit(night_theme.banner(), Color("ffd166"))
 	_emit_goals()
 	_on_done_changed(false)
 	if posedown_enabled:
@@ -526,7 +540,19 @@ func _emit_goals() -> void:
 	if life and not DailyLoop.SHOW_WEEKLY_GOALS:
 		var weekly := life.goals.week_goals.map(func(g): return str(g["id"]))
 		extra = extra.filter(func(g): return not (str(g["id"]) in weekly))
-	UiBus.goals_changed.emit(_goals + extra)
+	var theme_note: Array = [night_theme.board_goal()] if night_theme else []
+	UiBus.goals_changed.emit(_goals + theme_note + extra)
+
+
+## The theme goal moved: tell the player, and send the new score to the crew.
+func _theme_stepped() -> void:
+	if night_theme.done():
+		UiBus.feed_message.emit("THEME DONE: %s. The judges will notice tonight." % night_theme.theme.get("title", ""), Color("ffd166"))
+		Audio.play(&"purchase")
+	_emit_goals()
+	var cg := get_node_or_null("CoopGame")
+	if cg and cg.has_method("_send_body_stats"):
+		cg._send_body_stats()
 
 
 ## Loose Blender-made plates and dumbbells on the floor, as rigid bodies for chaos.

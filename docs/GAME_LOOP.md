@@ -43,6 +43,20 @@ So every set is a small choice: which muscle, how heavy, eat now or push on.
 Numbers: `ENERGY_*` and `FATIGUE_*` at the top of `modules/sim-core/core/gym_sim.gd`.
 Words: `game/gas_tank.gd`.
 
+## Tonight's theme
+
+Every morning has a **theme** for tonight's posedown, picked from the day number
+(so everyone in co-op gets the same one). Eight themes, no repeats in an 8-day run:
+LEG NIGHT, CHEST DAY NIGHT, BACK ATTACK, ARMS RACE, PUMP NIGHT, HEAVY METAL,
+PR HUNTERS, CHICKEN NIGHT.
+
+- The theme's goal sits on the goals board, like `LEG NIGHT: 3 leg sets`.
+- Hit it and you go on stage with a **theme bonus** (+0.12 on the jacked score,
+  a guess): the bot and NPC judges rate you higher, your stat card gets a gold
+  `* LEG NIGHT DONE *` line, and judges' reasons can mention it.
+- Humans still vote for whoever they want. The theme gives them a reason.
+- Code: `game/night_theme.gd`. Test: `godot --headless --path . -s res://tests/night_theme_test.gd`.
+
 ## Why each piece is there
 
 - **Lifting** is the sim: real weights, real progress, the rep minigame.
