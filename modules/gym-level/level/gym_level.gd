@@ -38,6 +38,7 @@ const UPGRADE_SLOTS := [
 
 var sun: DirectionalLight3D
 var env: Environment
+const StaticMerge := preload("res://modules/gym-level/level/static_merge.gd")
 var roof_node: Node3D
 var slots_root: Node3D
 var camera: Camera3D
@@ -55,6 +56,8 @@ func _ready() -> void:
 	Outside.build(self)
 	_build_markers()
 	_build_upgrade_slots()
+	# Speed: bake the ~750 static boxes into a few combined meshes (see static_merge.gd).
+	StaticMerge.merge(self, [roof_node, slots_root])
 	if preview_mode:
 		_build_camera_and_ui()
 	var args := OS.get_cmdline_user_args()
@@ -183,7 +186,9 @@ func _build_environment() -> void:
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 60.0
+	# Speed: 30 m covers the garage and the street; 60 m spent shadow detail (and
+	# draw calls) on far-off houses.
+	sun.directional_shadow_max_distance = 30.0
 	add_child(sun)
 	set_time_of_day("day")
 
@@ -248,6 +253,8 @@ func _build_garage() -> void:
 		l.light_energy = 1.3
 		l.light_color = Color("fff1d6")
 		l.shadow_enabled = z == -6.5
+		# Speed: two shadow passes instead of six (cube map). Softer edges, same look from the follow camera.
+		l.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
 		g.add_child(l)
 
 
