@@ -48,6 +48,7 @@ var perks: SwolelordPerks      # tally, crown, Hungry buff, Wall of Swole (owned
 var tally := {}                 # name -> crowns, all time (perks.tally)
 var side_awards: Array = []     # [{title, name, why}]
 var night: Dictionary = {}      # what perks.record_night returned
+var theme: Dictionary = {}      # tonight's NightTheme entry
 var state := "intro"            # intro, showcase, vote, reveal, crown, results
 var standings: Array = []
 var prize_paid := 0
@@ -97,6 +98,8 @@ func setup(game: Node, day_v: int, stage: Transform3D, seed_v := 0) -> void:
 	_online = net != null and net.is_online()
 	_is_host = (not _online) or net.is_host()
 	vote = PosedownVote.new(seed_v, day)
+	theme = NightTheme.for_day(day)
+	vote.theme_id = str(theme.get("id", ""))
 	var player = game.get("player")
 	var local_name := "You"
 	var bus := game.get_node_or_null("/root/UiBus")
@@ -110,12 +113,19 @@ func setup(game: Node, day_v: int, stage: Transform3D, seed_v := 0) -> void:
 			var stats: Dictionary = net.get_body_stats(peer)
 			if str(peer) == local_id and player:
 				stats = player.body.get_stats_dict()
+			var tscore := float(stats.get("theme_scores", {}).get(str(day), 0.0))
+			if str(peer) == local_id and game.get("night_theme"):
+				tscore = game.night_theme.score_for(day)
 			vote.add_contestant(str(peer), str(info.get("name", "Player %s" % peer)), true, stats,
-				float(stats.get("oil", 0.0)), float(stats.get("pump", 0.0)))
+				float(stats.get("oil", 0.0)), float(stats.get("pump", 0.0)), NightTheme.BONUS * tscore)
+			vote.contestants[-1]["theme"] = tscore
 	elif player:
 		var bonus: float = MIRROR_GRADE_BONUS.get(str(game.get("mirror_grade_today")), 0.0)
+		var tscore: float = game.night_theme.score_for(day) if game.get("night_theme") else 0.0
+		bonus += NightTheme.BONUS * tscore
 		vote.add_contestant(local_id, local_name, true, player.body.get_stats_dict(), player.body.oil, player.body.pump, bonus)
 		var c: Dictionary = vote.contestants[-1]
+		c["theme"] = tscore
 		c["posing"] = int(game.get("mirror_score_today")) if game.get("mirror_score_today") != null else 0
 		var t: Dictionary = perks.today
 		c["card"] = {"sets": int(t.get("sets", 0)), "prs": int(t.get("prs", 0)), "kcal": int(t.get("kcal", 0.0)),
@@ -146,6 +156,8 @@ func _fill_rivals() -> void:
 		pool[j] = tmp
 	# Day 1 they're scrawny like you; by about day 15 they're at full size.
 	var growth := clampf(0.1 + day * 0.06, 0.1, 1.0)
+	var theme_rng := RandomNumberGenerator.new()   # own RNG so the old rival rolls stay the same
+	theme_rng.seed = vote.seed_value + 99
 	var base: Dictionary = CartoonBodyStats.PRESETS["skinny"]
 	while vote.contestants.size() < 4 and not pool.is_empty():
 		var r: Dictionary = pool.pop_front()
@@ -154,8 +166,12 @@ func _fill_rivals() -> void:
 		var stats := {}
 		for k in target:
 			stats[k] = lerpf(float(base.get(k, 0.2)), float(target[k]), growth)
-		vote.add_contestant(r["id"], r["name"], false, stats, float(r["oil"]), rng.randf_range(0.2, 0.7))
+		var tscore := 1.0 if theme_rng.randf() < 0.4 else 0.0   # rivals hit the theme sometimes (guess)
+		if r["id"] == "advice_guy":
+			tscore = 0.0   # too busy giving advice
+		vote.add_contestant(r["id"], r["name"], false, stats, float(r["oil"]), rng.randf_range(0.2, 0.7), NightTheme.BONUS * tscore)
 		var c: Dictionary = vote.contestants[-1]
+		c["theme"] = tscore
 		c["posing"] = rng.randi_range(2000, 9000)
 		c["card"] = {"sets": rng.randi_range(2, 9), "prs": rng.randi_range(0, 2), "kcal": rng.randi_range(18, 42) * 100,
 			"growth": rng.randf_range(0.2, 1.6), "fails": rng.randi_range(0, 3), "ragdolls": rng.randi_range(0, 2)}
@@ -436,7 +452,7 @@ func _award(w: Dictionary) -> void:
 		return
 	if standings.is_empty():
 		standings = vote.standings()
-	prize_paid = SwolelordPerks.PRIZE
+	prize_paid = SwolelordPerks.PRIZE * (SwoleRank.BIG_SHOW_PRIZE_MULT if SwoleRank.is_big_show(day) else 1)
 	_side_awards()
 	night = perks.record_night(day, standings, local_id)
 	tally = perks.tally
@@ -773,8 +789,10 @@ func _say(text: String) -> void:
 func _draw_ui() -> void:
 	var o := _ui
 	var f := ThemeDB.fallback_font
-	var title := "THE NIGHTLY POSEDOWN"
-	var sub := "Day %d. Who is the SWOLELORD?" % day
+	var title := ("%s POSEDOWN" % theme["title"]) if theme.has("title") else "THE NIGHTLY POSEDOWN"
+	if SwoleRank.is_big_show(day):
+		title = "THE BIG SHOW: " + title
+	var sub := "Day %d: %s. Who is the SWOLELORD?" % [day, theme.get("title", "")]
 	match state:
 		"vote":
 			sub = "VOTE! Who looks the most jacked?  [%s/%s] pick  [%s] vote   %ds" % [_key("vote_prev", "Left"), _key("vote_next", "Right"), _key("vote_confirm", "Enter"), int(ceil(maxf(0.0, VOTE_SEC - _t)))]
@@ -831,7 +849,8 @@ func _draw_card(o: CanvasItem, f: Font, c: Dictionary, at: Vector2) -> void:
 	var card: Dictionary = c.get("card", {})
 	if card.is_empty():
 		return
-	var r := Rect2(at + Vector2(-125, 10), Vector2(250, 112))
+	var star := float(c.get("theme", 0.0)) >= 1.0
+	var r := Rect2(at + Vector2(-125, 10), Vector2(250, 137 if star else 112))
 	o.draw_rect(r, Color(0, 0, 0, 0.7))
 	o.draw_rect(r, Color("ffd166"), false, 2.0)
 	var lines := [
@@ -840,9 +859,11 @@ func _draw_card(o: CanvasItem, f: Font, c: Dictionary, at: Vector2) -> void:
 		"+%.1f%% muscle overnight" % float(card.get("growth", 0.0)),
 		"Jacked-o-meter %d" % int(round(vote.jacked(c) * 100.0)),
 	]
+	if star:
+		lines.append("* %s DONE *" % str(theme.get("title", "THEME")))
 	for i in lines.size():
 		o.draw_string(f, r.position + Vector2(12, 26 + i * 25), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 19,
-			Color("ffd166") if i == 3 else Color.WHITE)
+			Color("ffd166") if i >= 3 else Color.WHITE)
 
 
 static func _thousands(n: int) -> String:

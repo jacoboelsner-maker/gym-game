@@ -32,6 +32,7 @@ var contestants: Array = []     # Array of Dictionary (see top)
 var judges: Array = []          # Array of {id, name}: voters who don't compete
 var votes := {}                 # voter id -> {target, reason}
 var self_vote_attempts := {}    # voter id -> times they tried
+var theme_id := ""              # tonight's NightTheme id ("" = none)
 var _rng := RandomNumberGenerator.new()
 
 
@@ -203,6 +204,11 @@ func _reason_for(c: Dictionary) -> String:
 		kind = "small"
 	if _rng.randf() < 0.25:
 		kind = "any"
+	if theme_id != "" and float(c.get("theme", 0.0)) >= 1.0 and _rng.randf() < 0.6:
+		for t in NightTheme.THEMES:
+			if t["id"] == theme_id:
+				var tl: Array = t["reasons"]
+				return tl[_rng.randi() % tl.size()]
 	var lines: Array = REASONS[kind]
 	return lines[_rng.randi() % lines.size()]
 
@@ -213,7 +219,7 @@ func _reason_for(c: Dictionary) -> String:
 func to_dict() -> Dictionary:
 	return {"seed": seed_value, "day": day, "contestants": contestants.duplicate(true),
 		"judges": judges.duplicate(true), "votes": votes.duplicate(true),
-		"self_vote_attempts": self_vote_attempts.duplicate()}
+		"self_vote_attempts": self_vote_attempts.duplicate(), "theme_id": theme_id}
 
 
 static func from_dict(d: Dictionary) -> PosedownVote:
@@ -222,4 +228,5 @@ static func from_dict(d: Dictionary) -> PosedownVote:
 	v.judges = d.get("judges", []).duplicate(true)
 	v.votes = d.get("votes", {}).duplicate(true)
 	v.self_vote_attempts = d.get("self_vote_attempts", {}).duplicate()
+	v.theme_id = str(d.get("theme_id", ""))
 	return v
