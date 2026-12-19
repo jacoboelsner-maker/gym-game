@@ -77,7 +77,9 @@ var total_mult := 1.0
 var best_score := 0
 
 var flex: FlexOff
-var state := "play"           # play, results
+var state := "play"           # howto, play, results
+var _card: HowToCard          # first-visit "how to flex" card
+var _tips: CanvasItem         # first-day tips box, hidden while flexing
 var game_time := 0.0
 var result: Dictionary = {}
 
@@ -109,6 +111,7 @@ func setup(game: Node, pose_spot: Node3D) -> void:
 	body = player.get("body") if player else null
 	sim = game.get("sim")
 	_hud = game.get("hud")
+	_tips = game.get("tutorial")
 	var sp = game.get("save_path")
 	if sp is String and sp != "":
 		best_path = str(sp).get_basename() + "_mirror.json"
@@ -154,10 +157,19 @@ func _ready() -> void:
 	_layer.add_child(_ui)
 	if _hud:
 		_hud.visible = false
+	if _tips and _tips.visible:
+		_tips.visible = false   # the tips box sat on top of the crowd meter
+	else:
+		_tips = null
 	if body:
 		_old_scale = body.scale
 	_place_player_and_camera()
 	restart()
+	# First couple of visits: a "how to flex" card; any pose button starts.
+	_card = HowToCard.for_flex_off()
+	if _card:
+		state = "howto"
+		_layer.add_child(_card)
 
 
 func restart() -> void:
@@ -218,6 +230,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		close()
 		return
+	if state == "howto":
+		var go := interact or event.is_action_pressed("posing_start")
+		for lane in 4:
+			go = go or event.is_action_pressed("solo_pose_%d" % lane)
+		if go and _card and _card.can_dismiss():
+			get_viewport().set_input_as_handled()
+			_card.dismiss()
+			_card = null
+			state = "play"
+		return
 	if state == "results":
 		if event.is_action_pressed("posing_start"):
 			get_viewport().set_input_as_handled()
@@ -262,6 +284,8 @@ func close() -> void:
 		return
 	if _hud:
 		_hud.visible = true
+	if _tips and is_instance_valid(_tips) and _tips.get("active"):
+		_tips.visible = true
 	if body:
 		body.set("oil", _old_oil)
 		body.scale = _old_scale
@@ -582,7 +606,7 @@ func _draw_ui() -> void:
 		bonus += " (OILED)"
 	if absf(shop_mult - 1.0) > 0.001:
 		bonus += "  GEAR x%.2f" % shop_mult
-	_text(o, font, Vector2(560, 85), "%s  =  x%.2f     BEST %d     [Esc] leave" % [bonus, total_mult, best_score], 18, Color(1, 1, 1, 0.7))
+	_text(o, font, Vector2(560, 85), "%s  =  x%.2f     BEST %d     [%s] leave" % [bonus, total_mult, best_score, Pad.key_name("@posing_back")], 18, Color(1, 1, 1, 0.7))
 	if flex.hype_left > 0.0:
 		var l: Dictionary = LANES[flex.hype_lane]
 		_text(o, font, Vector2(960, 200), "HYPE MOMENT! MASH [%s] / [%s]!!" % [l["pad"], _key_label(flex.hype_lane)], 64, l["col"], true)

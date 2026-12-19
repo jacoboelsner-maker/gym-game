@@ -60,6 +60,8 @@ var _weights := {}               # lift id -> chosen weight (kg)
 var _set_lift := ""
 var _set_anim := ""
 var _next_rep_in := -1.0
+var _rep_ready := false          # between reps: waiting for A (another rep) or B (done)
+var _howto: HowToCard            # "how to lift" card before the first sets (game/lifting/how_to_card.gd)
 var last_set: Dictionary = {}
 var _ragdoll_after_fail := false
 var _last_bark_ms := -100000
@@ -177,7 +179,8 @@ func _process(delta: float) -> void:
 	if _next_rep_in > 0.0:
 		_next_rep_in -= delta
 		if _next_rep_in <= 0.0 and sim.is_set_active():
-			_begin_rep()
+			_rep_ready = true    # the player picks: A another rep, B finish the set
+			meter.waiting = true
 	if not sim.is_set_active() and mirror == null and posedown == null and not player.is_ragdoll:
 		_find_target()
 	player.interact_claimed = not _target.is_empty()
@@ -246,6 +249,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo() or player.is_ragdoll:
 		return
 	if sim.is_set_active():
+		if (_howto or _rep_ready) and event.is_action(&"lift_push") and event.is_pressed():
+			# A on the how-to card, or A between reps: start the (next) rep.
+			if _howto and not _howto.can_dismiss():
+				return
+			if _howto:
+				_howto.dismiss()
+				_howto = null
+			_push_down = true
+			_begin_rep()
+			mg.press()
+			get_viewport().set_input_as_handled()
+			return
 		if event.is_action(&"lift_push"):
 			var down := event.is_pressed()   # edge only, so a trigger bind works too
 			if down != _push_down:
@@ -365,13 +380,22 @@ func _start_set(station: String, use_point: Node3D) -> void:
 		player.set_camera_yaw(atan2(-out.x, -out.z))
 	player.anim_event(&"set_start", station)
 	meter.title = "%s  %.1f kg" % [GSData.lift(info.lift)["name"], w]
+	meter.reps = 0
+	meter.waiting = false
 	hud.set_prompt("")
 	UiBus.ui_sound.emit("click")
-	_begin_rep()
+	_howto = HowToCard.for_lift(info.lift)
+	if _howto:
+		meter.add_child(_howto)   # A starts the first rep
+	else:
+		_begin_rep()
 
 
 func _begin_rep() -> void:
+	_rep_ready = false
+	meter.waiting = false
 	var p := sim.next_rep_params()
+	meter.reps_left = float(p.get("reps_in_reserve_hint", 3.0))
 	(mg as TapLift).style = TapLift.style_for(_set_lift)
 	mg.start(p["difficulty"], p["technique"])
 
@@ -381,6 +405,8 @@ func _on_rep_finished(result: Dictionary) -> void:
 	if p.get("impossible", false):
 		result["success"] = false
 	var c := sim.commit_rep(result)
+	meter.reps = int(c.get("reps", meter.reps))
+	meter.reps_left = float(sim.next_rep_params().get("reps_in_reserve_hint", 3.0)) if not c["set_over"] else 0.0
 	tutorial.notify("rep")
 	if result["success"]:
 		player.body.do_rep(_set_anim)
@@ -406,7 +432,7 @@ func _on_rep_finished(result: Dictionary) -> void:
 	if c["set_over"]:
 		_end_set()
 	else:
-		_next_rep_in = 1.1
+		_next_rep_in = 0.45
 
 
 func _end_set() -> void:
@@ -414,6 +440,11 @@ func _end_set() -> void:
 		return
 	mg.phase = GSRepMinigame.Phase.IDLE
 	_next_rep_in = -1.0
+	_rep_ready = false
+	meter.waiting = false
+	if _howto:
+		_howto.dismiss()
+		_howto = null
 	tutorial.notify("set_ended")
 	var day_before := sim.day
 	var s := sim.end_set()
@@ -477,6 +508,10 @@ func _on_day_flipped(day: int, reports: Dictionary) -> void:
 	# Passing out at 2 AM can end the day mid-set: free the player.
 	mg.phase = GSRepMinigame.Phase.IDLE
 	_next_rep_in = -1.0
+	_rep_ready = false
+	if _howto:
+		_howto.dismiss()
+		_howto = null
 	if shop_ui == null and mirror == null:
 		player.unlock()
 	tutorial.notify("day")
