@@ -41,6 +41,14 @@ var vertical_speed := 0.0
 var _prev_pos := Vector3.ZERO
 var _prev_yaw := 0.0
 var _fresh := true
+# Time since the body last moved, and the speed measured then. Players move
+# in physics ticks (60 a second) but we draw at the screen's rate (144, 240,
+# or uncapped), so most drawn frames see no movement and a few see a big
+# jump. We measure over the real time between moves instead of per frame.
+var _since_move := 0.0
+var _held_v := Vector3.ZERO
+var _held_dyaw := 0.0
+const HOLD_TIME := 0.1   # no move for this long = really standing still
 var _vel := Vector3.ZERO          # smoothed, body space
 var _turn := 0.0                  # smoothed yaw rate (rad/s)
 var _accel := 0.0                 # smoothed forward acceleration
@@ -84,13 +92,24 @@ func update(node: Node3D, delta: float, grounded: int, carrying: bool, free: flo
 		_prev_pos = pos
 		_prev_yaw = yaw
 		_fresh = false
-	var v := (pos - _prev_pos) / delta
-	var dyaw := wrapf(yaw - _prev_yaw, -PI, PI) / delta
-	_prev_pos = pos
-	_prev_yaw = yaw
-	if v.length() > 15.0:          # teleport, not movement
-		v = Vector3.ZERO
-		dyaw = 0.0
+		_since_move = 0.0
+		_held_v = Vector3.ZERO
+		_held_dyaw = 0.0
+	_since_move += delta
+	var step := pos - _prev_pos
+	var dturn := wrapf(yaw - _prev_yaw, -PI, PI)
+	var moved := step.length_squared() > 1e-10 or absf(dturn) > 1e-6
+	if moved or _since_move >= HOLD_TIME:
+		_held_v = step / _since_move
+		_held_dyaw = dturn / _since_move
+		_prev_pos = pos
+		_prev_yaw = yaw
+		_since_move = 0.0
+		if _held_v.length() > 15.0:          # teleport, not movement
+			_held_v = Vector3.ZERO
+			_held_dyaw = 0.0
+	var v := _held_v
+	var dyaw := _held_dyaw
 	var local := basis.inverse() * v
 	var k := 1.0 - exp(-12.0 * delta)
 	_vel = _vel.lerp(Vector3(local.x, 0.0, local.z), k)

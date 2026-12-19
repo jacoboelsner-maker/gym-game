@@ -18,6 +18,8 @@ const KEYS := [
 
 var polish: GamePolish
 var shown_hour := -1.0
+var _applied_hour := -99.0
+var _applied_level: Object = null
 var follow_speed := 0.6        # in-game hours per real second while catching up
 var fill: DirectionalLight3D
 ## Night-only fill that lights characters but not the world (the world fill
@@ -64,6 +66,7 @@ func _ready() -> void:
 
 func snap() -> void:
 	shown_hour = -1.0
+	_applied_hour = -99.0
 
 
 func _process(delta: float) -> void:
@@ -76,6 +79,13 @@ func _process(delta: float) -> void:
 		shown_hour = target
 	else:
 		shown_hour = move_toward(shown_hour, target, maxf(follow_speed, absf(target - shown_hour) * 1.5) * delta)
+	# Only touch the sun and sky when the hour moved. Re-setting the sky colours
+	# every frame makes Godot redraw the sky lighting every frame (cost, and a
+	# faint shimmer on ambient light).
+	if absf(shown_hour - _applied_hour) < 0.0005 and level == _applied_level:
+		return
+	_applied_hour = shown_hour
+	_applied_level = level
 	_apply(level, shown_hour)
 
 

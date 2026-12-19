@@ -359,7 +359,7 @@ static func fridge(parent: Node3D, pos: Vector3, rot_y := 0.0) -> Node3D:
 	B.box(r, Vector3(0.04, 0.5, 0.05), Vector3(-0.3, 1.1, 0.37), P.STEEL, {"metal": true, "collide": false})
 	B.box(r, Vector3(0.73, 0.02, 0.02), Vector3(0, 1.25, 0.355), P.STEEL_DARK, {"collide": false, "outline": false})
 	B.label(r, "PROTEIN", Vector3(0.05, 1.5, 0.36), Color("ff5fa2"), 40)
-	B.label(r, "(and chicken)", Vector3(0.05, 1.38, 0.36), Color("2d7dd2"), 24)
+	B.label(r, "(and chicken)", Vector3(0.05, 1.36, 0.37), Color("2d7dd2"), 24)
 	B.marker(r, "UsePoint", Vector3(0, 0, 0.8), "station_use_point", {"station": "eat"})
 	return r
 
