@@ -57,6 +57,30 @@ PR HUNTERS, CHICKEN NIGHT.
 - Humans still vote for whoever they want. The theme gives them a reason.
 - Code: `game/night_theme.gd`. Test: `godot --headless --path . -s res://tests/night_theme_test.gd`.
 
+## The long game: ranks and the Big Show
+
+**Ranks** come from your **Big 3 total**: squat + bench + deadlift (your fresh
+1RM, in kg). It only goes up when you really train. The goals board always shows
+the next rank, how close you are and what it unlocks. Ranking up gets a fanfare
+and new items in the shop. (All numbers are guesses to playtest.)
+
+| Rank | Big 3 total | Unlocks in the shop |
+|---|---|---|
+| Twig | start (~185 kg) | the basics |
+| Noodle | 225 kg | stringer tank, tiny shorts, glitter oil |
+| Gym Rat | 300 kg | lifting belt, knee sleeves, lifting shoes, posing trunks |
+| Unit | 375 kg | gold chain, selfie ring light, steroid starter cycle |
+| Absolute Unit | 475 kg | infinite shaker, heavy steroid cycle |
+| Mythic Swole | 600 kg | bragging rights |
+
+The playtest robot (a steady player) is a Noodle around day 4, Gym Rat around
+day 18, and Unit around day 28.
+
+**The Big Show**: every 7th night. The posedown is billed as THE BIG SHOW, the
+prize is doubled ($200), and the week's top Swolelord goes on the Wall of Swole.
+
+Code: `game/swole_rank.gd`. Test: `godot --headless --path . -s res://tests/swole_rank_test.gd`.
+
 ## Why each piece is there
 
 - **Lifting** is the sim: real weights, real progress, the rep minigame.

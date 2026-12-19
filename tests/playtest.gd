@@ -327,7 +327,11 @@ func _supplements() -> void:
 	check(sim.mod("sleep_quality_add", 0.0) < 0.0, "pre-workout hurts sleep while it lasts")
 	Shop.advance_time(4.0)
 	check(sim.mod("sleep_quality_add", 0.0) == 0.0, "pre-workout wears off after 3 hours")
+	check(str(Shop.can_buy(game.PID, "steroid_starter").get("reason", "")).begins_with("Reach rank"), "steroids wait for rank Unit")
+	var gate: Callable = Shop.buy_gate
+	Shop.buy_gate = Callable()   # this test checks the drug itself, not the rank lock
 	await _use("steroid_starter")
+	Shop.buy_gate = gate
 	check(sim.mod("muscle_gain_mult", 1.0) > 1.4, "steroids boost muscle growth")
 	check(sim.mod("injury_risk_mult", 1.0) > 1.0, "steroids raise injury risk")
 	check(sim.current_1rm("bench") > cr * 1.1, "steroids raise strength (%.1f)" % sim.current_1rm("bench"))
