@@ -284,6 +284,9 @@ static func ensure_vote_actions() -> void:
 			InputMap.action_add_event(a, ev)
 
 
+var _last_stick := 0.0
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo():
 		return
