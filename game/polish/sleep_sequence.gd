@@ -41,6 +41,10 @@ func _ready() -> void:
 	visible = false
 	polish.sim().day_started.connect(func(_d, r): _report = r)
 	UiBus.day_flipped.connect(play)
+	# We show our own DAY N after the night card; the HUD's would land first.
+	var h := polish.hud()
+	if h and "big_day_banner" in h and DisplayServer.get_name() != "headless":
+		h.big_day_banner = false
 
 
 func _input(event: InputEvent) -> void:
