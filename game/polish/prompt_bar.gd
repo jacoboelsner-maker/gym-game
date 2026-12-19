@@ -11,7 +11,7 @@ const CONTROLS := [
 	["E", "use station / fridge / mirror, pick up"], ["LMB", "throw what you hold"],
 	["UP/DOWN", "change weight"], ["SPACE", "in a set: MASH to push, HOLD to lower"],
 	["Q", "curls and rows: alternate Q / E"], ["R", "rack the bar (or flop over)"],
-	["J", "work a shift ($)"], ["B", "shop"], ["+/-", "chaos level"],
+	["B", "shop (1 hour)"],
 	["N", "done for today (sleep)"], ["F2", "swap character"], ["ESC", "pause"],
 ]
 

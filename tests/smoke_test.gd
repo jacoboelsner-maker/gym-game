@@ -140,10 +140,19 @@ func _ready() -> void:
 	check(solo.state == "results", "flex-off finished (grade %s, %d pts, gags %s)" % [solo.flex.grade(), solo.flex.score, solo.flex.gags_seen])
 	solo.close()
 	check(game.mirror == null and game.mirror_grade_today != "" and Shop.get_money(game.PID) > money_before, "posing pays tips")
-	# Money and shop: work a shift, open the shop, buy a headband.
+	# Money comes from the daily loop now: ticking a goal pays, J does nothing.
 	var before: int = Shop.get_money(game.PID)
-	game._work_shift()
-	check(Shop.get_money(game.PID) > before, "job shift pays ($%d -> $%d)" % [before, Shop.get_money(game.PID)])
+	var hour_before: float = game.sim.hour
+	game._unhandled_input(_key_event(KEY_J, true))
+	check(Shop.get_money(game.PID) == before and game.sim.hour == hour_before, "J (job shift) is trimmed out")
+	game._bump_goal("pose")   # the mirror already ticked POSE: no double pay
+	check(Shop.get_money(game.PID) == before, "a ticked goal doesn't pay twice")
+	for i in 3:
+		game._bump_goal("eat")
+	check(game.loop.goals[1].done and Shop.get_money(game.PID) > before, "EAT goal done pays ($%d -> $%d)" % [before, Shop.get_money(game.PID)])
+	check(not game.hud._chaos_panel.is_visible_in_tree(), "chaos slider hidden")
+	# Shop: open it, buy a headband.
+	before = Shop.get_money(game.PID)
 	game._open_shop()
 	check(game.shop_ui != null and player.input_locked, "shop opens and freezes the player")
 	var r: Dictionary = Shop.buy(game.PID, "headband")
