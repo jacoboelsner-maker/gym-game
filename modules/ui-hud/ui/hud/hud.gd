@@ -12,7 +12,6 @@ const GoalsBoard = preload("res://modules/ui-hud/ui/hud/goals_board.gd")
 ## id, label, color, warn-below fraction. Guess at the stat list; the sim module owns the truth.
 const STATS := [
 	["strength", "STRENGTH", Color("ff3f8e"), -1.0],
-	["stamina", "STAMINA", Color("3fd0ff"), -1.0],
 	["energy", "ENERGY", Color("ffd23f"), 0.2],
 	["hunger", "FUEL", Color("ff8a1f"), 0.2],
 	["pump", "PUMP", Color("7cff4f"), -1.0],
@@ -79,6 +78,12 @@ func show_pr(player_name: String, lift: String, weight: float, unit := "LB") -> 
 func set_chaos(v: float) -> void:
 	_chaos_slider.set_value_no_signal(v)
 	_update_chaos_label(v)
+
+
+## Show or hide the CHAOS slider (the game hides it to keep the screen clean).
+func set_chaos_visible(on: bool) -> void:
+	if _chaos_panel:
+		_chaos_panel.get_parent().visible = on
 
 
 func set_goals(goals: Array) -> void:

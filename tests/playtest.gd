@@ -56,14 +56,11 @@ func _ready() -> void:
 					sets += 1
 		# A normal day's eating from the fridge (~2,500 kcal, about an hour of the clock):
 		# chicken x3 plus breakfast, lunch, dinner and a snack.
-		for food in ["oats_pb", "boiled_chicken", "chicken_rice_box", "boiled_chicken", "pb_sandwich", "boiled_chicken", "eggs_6"]:
+		for food in ["oats_pb", "boiled_chicken", "chicken_rice_box", "boiled_chicken", "pb_sandwich", "boiled_chicken", "protein_shake"]:
 			await _eat(food)
 		await _pose()
 		check(not player.input_locked, "day %d: player can walk after the mirror" % start_day)
-		if start_day % 2 == 0:
-			var m: int = Shop.get_money(game.PID)
-			await _key(KEY_J)
-			check(Shop.get_money(game.PID) > m or game.sim.hours_left_today() < 4.0, "day %d: J pays for a shift" % start_day)
+		check(game.loop.all_done() or game.sim.day != start_day, "day %d: LIFT, EAT and POSE goals all ticked" % start_day)
 		if start_day % 5 == 0 and game.sim.hours_left_today() > 2.0:
 			await _key(KEY_B)
 			check(game.shop_ui != null, "day %d: B opens the shop" % start_day)

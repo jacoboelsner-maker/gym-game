@@ -47,6 +47,16 @@ there with the **Run workflow** button.
 
 ![the garage](docs/screenshots/1_spawn.png)
 
+### How a day works
+
+Every day you do three things, in any order, on one clock:
+**LIFT** at a station, **EAT** at the fridge, **POSE** at the mirror.
+Each has a goal on the board (top right), and every goal you tick pays cash
+($40, plus $40 more for all three). Spend it in the shop (B).
+Press **N** when you're done. When the whole crew is in bed, everyone poses and
+votes for the **SWOLELORD**, then you sleep and your muscles grow.
+The one-page version is [docs/GAME_LOOP.md](docs/GAME_LOOP.md).
+
 ### Controls
 
 | Key | Does |
@@ -56,19 +66,19 @@ there with the **Run workflow** button.
 | E | Use what's in front of you: a station, the fridge, the mirror (flex-off: hold X/A/Y/B or D F J K to flex, let go in the gold, don't over-flex). With nothing in front of you, pick up / drop a plate or dumbbell |
 | Left mouse | Throw what you're holding |
 | R (not in a set) | Flop over like a ragdoll |
-| J | Work a 4-hour shift for money |
 | B | Shop (1 hour trip). B or Esc to leave |
-| + / - | Chaos level up / down |
 | Up / Down arrows | Change the weight before a set, or pick what to eat at the fridge |
 | Space during a set | MASH to push the bar up, then HOLD to lower it slowly and let go in the green |
 | Q / E during curls and rows | Alternate left, right, left, right to curl (same hand twice = fumble) |
 | R | Rack the bar (end the set) |
 | N | I'm done for today (sleep, muscles grow overnight) |
-| F4 | Bring the gym regulars (NPCs) in, or send them home. The gym starts empty |
-| F2 | Swap between the cartoon body and the Blender-made character (both animated; the game remembers your pick) |
 | F1 | Controls card (on day 1 it swaps with the first-day tips) |
-| F3 | Change how many AI swole mates are in your crew (starts at 0, then 1, 2, 3). They train, eat, pose, go to bed and vote at the posedown |
 | Esc | Pause menu (volume sliders, save & quit) and let go of the mouse |
+
+Extras (not needed to play): **F3** adds AI swole mates to your crew (0 to 3; they
+train, eat, pose and vote), **F4** brings the gym regulars (NPCs) in or sends them
+home, **F2** swaps to the Blender-made character, **+ / -** turn the physics chaos
+up or down.
 
 Your progress saves on its own after every set and every night.
 
@@ -98,7 +108,6 @@ Xbox buttons the moment you touch it, and back to keys when you touch the keyboa
 | B | Rack the bar (end the set), or flop over. In menus: back |
 | Y | Shop |
 | D-pad up / down | Change the weight before a set |
-| D-pad left | Work a 4-hour shift |
 | D-pad right | Controls card |
 | View (two squares) | I'm done for today |
 | Menu (three lines) | Pause. In menus the stick / D-pad moves and A clicks |
