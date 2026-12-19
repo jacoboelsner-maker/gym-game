@@ -48,6 +48,8 @@ var sim: GymSim
 var hud: Control
 var meter: RepMeter
 var tutorial: GymTutorial
+## Guided tutorial picked from the title menu (game/tutorial_mode.gd); locks steps in order.
+var guide: GymTutorialMode
 var mg: GSRepMinigame = TapLift.new()   # controller-style rep (game/lifting/tap_lift.gd)
 var day_flow := GSDayFlow.new()
 var life: DayLife                # random daily events, weekly goals, plate clubs (modules/day-events)
@@ -137,6 +139,8 @@ func _ready() -> void:
 	ui.add_child(tutorial)
 	if sim.day == 1:
 		tutorial.begin()
+	guide = GymTutorialMode.new(self)
+	add_child(guide)
 
 	UiBus.day_done_requested.connect(_on_day_done)
 	# Chaos: HUD slider <-> Chaos autoload, gag lines -> feed.
@@ -211,7 +215,7 @@ func _find_target() -> void:
 		if prop and _flat_dist(p, prop.global_position) < best_d:
 			best = {}
 	_target = best
-	hud.set_prompt(_prompt_text())
+	hud.set_prompt(guide.prompt(_target, _prompt_text()))
 
 
 func _prompt_text() -> String:
@@ -267,7 +271,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if Keybinds.pressed(event, &"open_shop"):
-		_open_shop()
+		if guide.allows_action("shop"):
+			_open_shop()
 	elif Keybinds.pressed(event, &"work_shift"):
 		if DailyLoop.JOB_SHIFT:
 			_work_shift()
@@ -294,6 +299,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _interact() -> void:
+	if guide and not guide.allows(_target):
+		return
 	match _target.get("kind", ""):
 		"station":
 			_start_set(_target.station, _target.node)
@@ -444,6 +451,9 @@ func _on_pr(lift_id: String, kind: String, value: float) -> void:
 # ------------------------------------------------------------------ day / body / HUD
 
 func _on_day_done(done: bool) -> void:
+	if done and guide and not guide.allows_action("day"):
+		_emit_crew()   # puts the HUD's done button back
+		return
 	if done:
 		_end_set()
 	if not sim.set_done_for_day(done):

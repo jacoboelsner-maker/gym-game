@@ -20,6 +20,9 @@ const STEPS := [
 	{id = "day", text = "CALL IT A DAY\nPress [N] (or the green button) when you're done.\nTonight the crew votes for the SWOLELORD,\nthen you sleep and the gains show up."},
 ]
 
+## Every notify() event, even after the tips are gone (the guided tutorial listens).
+signal event_happened(event: String)
+
 var active := false
 var step := 0
 var _label: Label
@@ -58,6 +61,7 @@ func begin() -> void:
 
 
 func notify(event: String) -> void:
+	event_happened.emit(event)
 	if not active:
 		return
 	if event == "day":
