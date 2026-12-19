@@ -63,7 +63,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(body.find_children("*Tattoo*", "Label3D", true, false).is_empty(), "re-dress removes old tattoos")
-	check(body._m.hair.visible and body._head.scale == Vector3.ONE, "re-dress resets hair and head")
+	check(body._m.hair.visible and body._head.scale.is_equal_approx(Vector3.ONE * body.head_size), "re-dress resets hair and head")
 	check(d == body.get_node("LookDresser"), "one dresser per body")
 
 	# Creator scene loads, randomize works, done saves.

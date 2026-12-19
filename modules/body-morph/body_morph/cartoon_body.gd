@@ -23,6 +23,9 @@ const TOON_SHADER := preload("shaders/toon.gdshader")
 const SKIN_SHADING := {"bands": 3.0, "band_softness": 0.2, "shadow_tint": Color(0.92, 0.52, 0.5),
 	"shadow_fill": 0.34, "terminator": 0.55, "gloss": 0.35}
 const OUTLINE_SHADER := preload("shaders/outline.gdshader")
+## Render layer 11: every character mesh is on it (as well as layer 1), so a
+## light can brighten characters only (the night "character fill").
+const CHARACTER_LAYER := 1 << 10
 
 const UPPER_ARM := 0.30
 const FOREARM := 0.27
@@ -50,7 +53,13 @@ const TORSO_LEN := 0.76
 @export var growth_speed := 1.5
 ## Wobble of fat and pecs. Scales with fat automatically.
 @export var jiggle_strength := 1.0
-@export var outline_width := 0.0035
+@export var outline_width := 0.0045
+## Cartoon head size (1 = realistic). Bigger heads read better from the game
+## camera and make faces funnier. The creator's head shapes multiply this.
+@export var head_size := 1.28
+## Cartoon hand / shoe size (1 = realistic).
+@export var hand_size := 1.35
+@export var shoe_size := 1.2
 ## Walk/run/jump/idle animation worked out from how the body moves in the world
 ## (see body_motion.gd). Turn off for bodies that should stand still as statues.
 @export var auto_motion := true
@@ -113,10 +122,16 @@ var _body_rot_vel := Vector3.ZERO
 var _body_pos := Vector3.ZERO
 var _body_pos_vel := Vector3.ZERO
 var _feet := Vector3.ZERO
+var _feet_wide := 0.0
 var _hang := 0.0
 var _barbell: Node3D
 var _hidden_bars: Array = []
 var _plant_xf := Transform3D.IDENTITY
+## During a station set: the station's use point. If whatever carries the body
+## (a physics capsule) got pushed up onto the equipment, e.g. stands on the
+## bench pad, the pose is lowered so it still lines up with the real floor.
+var _set_spot: Node3D
+var _floor_drop := 0.0
 
 var _pivot: Node3D
 var _hips: Node3D
@@ -127,6 +142,7 @@ var _head: Node3D
 var _j := {}            # side joints: "shoulder_l", "elbow_l", "wrist_l", "hip_l", "knee_l", "ankle_l" ...
 var _m := {}            # mesh instances by name
 var _unit_sphere: SphereMesh
+var _small_sphere: SphereMesh     # fewer triangles, for small face bits and abs
 var _mat_skin: ShaderMaterial
 var _mats := {}
 
@@ -139,6 +155,14 @@ func _ready() -> void:
 	_build_rig()
 	_pose_target = CartoonBodyPoses.resolve("relaxed")
 	_rebuild()
+	tag_render_layers()
+
+
+## Put every mesh of this character (also hats, shirts, props added later by
+## other code) on CHARACTER_LAYER. Call again after adding meshes.
+func tag_render_layers() -> void:
+	for gi in find_children("*", "GeometryInstance3D", true, false):
+		(gi as GeometryInstance3D).layers |= CHARACTER_LAYER
 
 
 # ============================================================ public API
@@ -218,9 +242,26 @@ func begin_set(exercise: String) -> void:
 	_pose_gen += 1
 	_busy = false
 	_lift = exercise
+	_set_spot = _find_set_spot()
 	current_pose = str(lift["rest"])
 	_blend_pose(CartoonBodyPoses.resolve(current_pose), 0.35)
 	_set_prop(str(_blend_to.get("prop", "")))
+
+
+## The nearest "station_use_point" right under (or near) the body, if any.
+func _find_set_spot() -> Node3D:
+	if not is_inside_tree():
+		return null
+	var best: Node3D = null
+	var best_d := 0.6
+	var p := global_position
+	for n in get_tree().get_nodes_in_group("station_use_point"):
+		var q: Vector3 = (n as Node3D).global_position
+		var d := Vector2(q.x - p.x, q.z - p.z).length()
+		if d < best_d and q.y < p.y + 0.1:
+			best_d = d
+			best = n
+	return best
 
 
 func end_set() -> void:
@@ -398,6 +439,7 @@ func _step_springs(h: float) -> void:
 	_body_pos_vel += ((bpt - _body_pos) * 140.0 - _body_pos_vel * 2.0 * sqrt(140.0) * 0.6) * h
 	_body_pos += _body_pos_vel * h
 	_feet = _feet.lerp(_pose_target.get("feet", Vector3.ZERO), 12.0 * h)
+	_feet_wide = lerpf(_feet_wide, float(_pose_target.get("feet_wide", 0.0)), 12.0 * h)
 	_hang = lerpf(_hang, float(_pose_target.get("hang", 0.0)), 12.0 * h)
 	var yt: float = float(_pose_target.get("yaw", 0.0)) + _yaw_base
 	_yaw_vel += ((yt - _yaw) * 90.0 - _yaw_vel * 2.0 * sqrt(90.0) * 0.5) * h
@@ -410,6 +452,12 @@ func _step_springs(h: float) -> void:
 	_mouth = lerpf(_mouth, float(_pose_target.get("mouth", 0.0)), 10.0 * h)
 	_tremble = lerpf(_tremble, float(_pose_target.get("tremble", 0.0)), 4.0 * h)
 	_bicep_pop = maxf(_bicep_pop - h * 2.5, 0.0)
+	var drop := 0.0
+	if _lift != "" and is_instance_valid(_set_spot) and is_inside_tree():
+		var dy := global_position.y - _set_spot.global_position.y
+		if dy > 0.08:
+			drop = dy / maxf(global_basis.get_scale().y, 0.01)
+	_floor_drop = lerpf(_floor_drop, drop, minf(1.0, 14.0 * h))
 
 
 func _apply_pose() -> void:
@@ -429,9 +477,10 @@ func _apply_pose() -> void:
 	var place := Basis.from_euler(_body_rot * (PI / 180.0))
 	var turn := Basis.from_euler(Vector3(0.0, deg_to_rad(_yaw), motion.lean.z if auto_motion else 0.0))
 	var squash := Basis.from_scale(Vector3(sxz, sy, sxz))
-	_pivot.transform = Transform3D(place * turn * squash, _body_pos)
+	var bpos := _body_pos - Vector3(0.0, _floor_drop, 0.0)
+	_pivot.transform = Transform3D(place * turn * squash, bpos)
 	# Same without the turn: what the feet are planted against.
-	_plant_xf = Transform3D(place * Basis.from_euler(Vector3(0.0, 0.0, motion.lean.z if auto_motion else 0.0)) * squash, _body_pos)
+	_plant_xf = Transform3D(place * Basis.from_euler(Vector3(0.0, 0.0, motion.lean.z if auto_motion else 0.0)) * squash, bpos)
 	_hips.position = Vector3(0, HIPS_Y, 0) + _hips_off + (motion.hips if auto_motion else Vector3.ZERO)
 	_m.torso.scale = Vector3(1.0 + _flare * 0.16 + breathe, 1.0, 1.0 + breathe * 0.6)
 	var pop := 1.0 + _bicep_pop * 0.22
@@ -455,7 +504,8 @@ func _solve_legs() -> void:
 			toe = motion.foot_pitch[side]
 		# Feet stay planted on the floor (character root space) whatever the
 		# body does: lean, squash, lie down. Hanging legs just dangle.
-		var planted := _plant_xf.affine_inverse() * (foot + _feet)
+		foot.x += _feet_wide if side == "l" else -_feet_wide
+		var planted := _plant_xf.affine_inverse() * (foot + _feet - Vector3(0.0, _floor_drop, 0.0))
 		foot = planted.lerp(foot + _feet, _hang)
 		toe += _body_rot.x * (PI / 180.0) * (1.0 - _hang)
 		var dy := foot.y - hip_pos.y
@@ -481,12 +531,25 @@ func _update_face(delta: float) -> void:
 			_blink_t = randf_range(1.8, 4.5)
 	for side in ["l", "r"]:
 		var sgn := 1.0 if side == "l" else -1.0
-		_m["eye_" + side].scale = Vector3(0.085, 0.1 * eye_y, 0.06)
+		# Straining squints the eyes a bit (angry effort face).
+		var squint := 1.0 - 0.35 * clampf(_brow, 0.0, 1.0)
+		_m["eye_" + side].scale = Vector3(0.1, 0.122 * eye_y * squint, 0.06)
 		var brow: MeshInstance3D = _m["brow_" + side]
-		brow.rotation = Vector3(0, 0, sgn * deg_to_rad(-28.0 * _brow + 6.0))
-		brow.position.y = 0.085 - 0.018 * _brow
+		brow.rotation = Vector3(0, 0, sgn * deg_to_rad(26.0 * _brow - 7.0))
+		brow.position.y = 0.098 - 0.022 * _brow
+		var cheek: MeshInstance3D = _m["cheek_" + side]
+		var glow := clampf(0.35 + _mouth * 0.4 + redness, 0.0, 1.4)
+		cheek.scale = Vector3(0.062, 0.034, 0.02) * (0.8 + glow * 0.35)
+	# Mouth: a little smile at rest, a wide open grimace with gritted teeth
+	# when straining, a round "O" in between.
+	var open := clampf((_mouth - 0.2) / 0.8, 0.0, 1.0)
 	var mouth: MeshInstance3D = _m.mouth
-	mouth.scale = Vector3(0.06 + 0.05 * _mouth, 0.018 + 0.012 * _mouth, 0.03)
+	mouth.visible = open > 0.02
+	mouth.scale = Vector3(0.05 + 0.07 * open, 0.012 + 0.05 * open, 0.03)
+	_m.teeth.visible = open > 0.55
+	_m.teeth.scale = Vector3(0.84, clampf((open - 0.55) * 2.4, 0.2, 0.7), 0.45)
+	_m.smile.visible = open < 0.35
+	_m.smile.scale = Vector3.ONE * (1.0 - open)
 
 
 func _update_jiggle(_delta: float, steps: int, h: float) -> void:
@@ -541,7 +604,7 @@ func _joint(parent: Node3D, jname: String, pos: Vector3, spring := true) -> Node
 ## Small bits that sit inside the body's outline. Their shadow is hidden by the
 ## torso's anyway, so skipping it saves draw calls (each shadow pass draws every caster).
 const NO_SHADOW_PARTS := ["ab_", "nose", "mouth", "eye_", "pupil_", "brow_", "ear_", "thumb_",
-	"sole_", "chin", "trap_", "pec_", "glute_", "headband"]
+	"sole_", "chin", "trap_", "pec_", "glute_", "headband", "cheek_", "teeth", "smile"]
 
 
 func _part(parent: Node3D, pname: String, mesh: Mesh, mat: Material) -> MeshInstance3D:
@@ -581,8 +644,13 @@ func _build_rig() -> void:
 	_unit_sphere = SphereMesh.new()
 	_unit_sphere.radius = 0.5
 	_unit_sphere.height = 1.0
-	_unit_sphere.radial_segments = 24
-	_unit_sphere.rings = 12
+	_unit_sphere.radial_segments = 32
+	_unit_sphere.rings = 16
+	_small_sphere = SphereMesh.new()
+	_small_sphere.radius = 0.5
+	_small_sphere.height = 1.0
+	_small_sphere.radial_segments = 16
+	_small_sphere.rings = 8
 	_mat_skin = _toon(skin_color, true, SKIN_SHADING)
 	_mat_skin.set_shader_parameter("oil", oil)
 	_mats["shorts"] = _toon(shorts_color)
@@ -591,6 +659,9 @@ func _build_rig() -> void:
 	_mats["hair"] = _toon(hair_color)
 	_mats["white"] = _toon(Color(1, 1, 1), false, {"rim_amount": 0.0, "unlit": 0.35})
 	_mats["black"] = _toon(Color(0.05, 0.04, 0.06), false, {"rim_amount": 0.0})
+	_mats["mouth"] = _toon(Color(0.36, 0.06, 0.1), false, {"rim_amount": 0.0})
+	_mats["shine"] = _toon(Color(1, 1, 1), false, {"rim_amount": 0.0, "unlit": 1.0})
+	_mats["blush"] = _toon(Color(1.0, 0.45, 0.5), false, {"rim_amount": 0.0, "unlit": 0.25})
 	_mats["metal"] = _toon(Color(0.35, 0.36, 0.42))
 	_mats["sole"] = _toon(Color(0.2, 0.2, 0.25))
 
@@ -600,6 +671,7 @@ func _build_rig() -> void:
 	_chest = _joint(_spine, "chest", Vector3(0, 0.38, 0))
 	_neck = _joint(_chest, "neck", Vector3(0, 0.2, 0))
 	_head = _joint(_neck, "head", Vector3(0, 0.14, 0))
+	_head.scale = Vector3.ONE * head_size
 
 	_part(_spine, "torso", null, _mat_skin).position.y = TORSO_BOTTOM
 	_part(_spine, "shorts", null, _mats.shorts).position.y = TORSO_BOTTOM
@@ -611,7 +683,7 @@ func _build_rig() -> void:
 	_jiggly(_spine, "belly", _mat_skin, 150.0, 0.14)
 	_jiggly(_neck, "chin", _mat_skin, 220.0, 0.2)
 	for i in 6:
-		_part(_spine, "ab_%d" % i, _unit_sphere, _mat_skin)
+		_part(_spine, "ab_%d" % i, _small_sphere, _mat_skin)
 
 	# Head
 	var head_mesh := _part(_head, "head_mesh", _unit_sphere, _mat_skin)
@@ -622,8 +694,10 @@ func _build_rig() -> void:
 	_head.add_child(face)
 	face.position = Vector3(0, 0.1, 0)
 	var hair := _part(face, "hair", _unit_sphere, _mats.hair)
-	hair.position = Vector3(0, 0.06, -0.025)
-	hair.scale = Vector3(0.31, 0.24, 0.3)
+	# Tilted back so the hairline cuts the forehead cleanly (no jagged edge).
+	hair.position = Vector3(0, 0.058, -0.03)
+	hair.rotation = Vector3(deg_to_rad(-16.0), 0, 0)
+	hair.scale = Vector3(0.33, 0.25, 0.31)
 	var band := TorusMesh.new()
 	band.inner_radius = 0.145
 	band.outer_radius = 0.18
@@ -634,19 +708,35 @@ func _build_rig() -> void:
 	var nose := _part(face, "nose", _unit_sphere, _mat_skin)
 	nose.position = Vector3(0, -0.01, 0.16)
 	nose.scale = Vector3(0.06, 0.055, 0.06)
-	var mouth := _part(face, "mouth", _unit_sphere, _mats.black)
-	mouth.position = Vector3(0, -0.075, 0.137)
+	var mouth := _part(face, "mouth", _unit_sphere, _mats.mouth)
+	mouth.position = Vector3(0, -0.078, 0.136)
+	var teeth := _part(mouth, "teeth", _small_sphere, _mats.white)
+	teeth.position = Vector3(0, 0.0, 0.3)
+	var gap := _part(teeth, "teeth_gap", BoxMesh.new(), _mats.mouth)
+	gap.position = Vector3(0, 0, 0.42)
+	gap.scale = Vector3(0.9, 0.07, 0.2)
+	var smile := _part(face, "smile", _arc_mesh(0.05, 0.008, 2.1), _mats.mouth)
+	smile.position = Vector3(0, -0.088, 0.142)
+	smile.rotation = Vector3(deg_to_rad(-28.0), 0, 0)
+	# Arched, tapered brow about 1 x 1 x 1 so it scales like the old box.
+	var brow_mesh := _arc_mesh(0.62 / sin(0.6), 0.6, 1.2, -1.0)
 	for side in ["l", "r"]:
 		var sgn := 1.0 if side == "l" else -1.0
 		var eye := _part(face, "eye_" + side, _unit_sphere, _mats.white)
-		eye.position = Vector3(0.055 * sgn, 0.025, 0.128)
-		var pupil := _part(eye, "pupil_" + side, _unit_sphere, _mats.black)
-		pupil.position = Vector3(-0.05 * sgn, 0.0, 0.42)
-		pupil.scale = Vector3(0.42, 0.42, 0.3)
-		var brow := _part(face, "brow_" + side, BoxMesh.new(), _mats.hair)
-		brow.position = Vector3(0.058 * sgn, 0.085, 0.142)
+		eye.position = Vector3(0.058 * sgn, 0.028, 0.124)
+		var pupil := _part(eye, "pupil_" + side, _small_sphere, _mats.black)
+		pupil.position = Vector3(-0.07 * sgn, -0.04, 0.4)
+		pupil.scale = Vector3(0.5, 0.5, 0.32)
+		var shine := _part(pupil, "eye_shine_" + side, _small_sphere, _mats.shine)
+		shine.position = Vector3(0.18, 0.22, 0.45)
+		shine.scale = Vector3(0.34, 0.34, 0.2)
+		var brow := _part(face, "brow_" + side, brow_mesh, _mats.hair)
+		brow.position = Vector3(0.058 * sgn, 0.098, 0.142)
 		brow.scale = Vector3(0.07, 0.016, 0.02)
-		var ear := _part(face, "ear_" + side, _unit_sphere, _mat_skin)
+		var cheek := _part(face, "cheek_" + side, _small_sphere, _mats.blush)
+		cheek.position = Vector3(0.098 * sgn, -0.038, 0.118)
+		cheek.rotation = Vector3(0, sgn * deg_to_rad(38.0), 0)
+		var ear := _part(face, "ear_" + side, _small_sphere, _mat_skin)
 		ear.position = Vector3(0.155 * sgn, 0.0, 0.0)
 		ear.scale = Vector3(0.04, 0.07, 0.055)
 
@@ -662,11 +752,11 @@ func _build_rig() -> void:
 		var wr := _joint(el, "wrist_" + side, Vector3(0, -FOREARM, 0))
 		_j["wrist_" + side] = wr
 		var hand := _part(wr, "hand_" + side, _unit_sphere, _mat_skin)
-		hand.position = Vector3(0, -0.05, 0.0)
-		hand.scale = Vector3(0.1, 0.12, 0.09)
-		var thumb := _part(wr, "thumb_" + side, _unit_sphere, _mat_skin)
-		thumb.position = Vector3(0, -0.035, 0.045)
-		thumb.scale = Vector3(0.035, 0.05, 0.04)
+		hand.position = Vector3(0, -0.06, 0.0)
+		hand.scale = Vector3(0.1, 0.12, 0.09) * hand_size
+		var thumb := _part(wr, "thumb_" + side, _small_sphere, _mat_skin)
+		thumb.position = Vector3(0, -0.04, 0.055) * hand_size
+		thumb.scale = Vector3(0.04, 0.055, 0.045) * hand_size
 		# Dumbbell prop (hidden until needed)
 		var db := Node3D.new()
 		db.name = "dumbbell_" + side
@@ -704,11 +794,40 @@ func _build_rig() -> void:
 		var an := _joint(kn, "ankle_" + side, Vector3(0, -SHIN, 0), false)
 		_j["ankle_" + side] = an
 		var shoe := _part(an, "shoe_" + side, _unit_sphere, _mats.shoe)
-		shoe.position = Vector3(0, -0.03, 0.06)
-		shoe.scale = Vector3(0.13, 0.1, 0.26)
+		shoe.position = Vector3(0, -0.025, 0.065 * shoe_size)
+		shoe.scale = Vector3(0.13 * shoe_size, 0.11, 0.26 * shoe_size)
 		var sole := _part(an, "sole_" + side, _unit_sphere, _mats.sole)
-		sole.position = Vector3(0, -0.068, 0.06)
-		sole.scale = Vector3(0.135, 0.03, 0.27)
+		sole.position = Vector3(0, -0.062, 0.065 * shoe_size)
+		sole.scale = Vector3(0.135 * shoe_size, 0.032, 0.27 * shoe_size)
+
+
+## A curved tube (smile line): an arc of `angle` radians bending upward at the ends.
+func _arc_mesh(radius: float, tube: float, angle: float, bend := 1.0) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 12
+	var ring := 6
+	for i in segs + 1:
+		var a := -angle * 0.5 + angle * i / float(segs)
+		var c := Vector3(sin(a) * radius, (radius - cos(a) * radius) * bend, 0.0)
+		var tangent := Vector3(cos(a), sin(a) * bend, 0.0).normalized()
+		var n1 := tangent.cross(Vector3.BACK).normalized()
+		# thicker in the middle, round tips
+		var w := tube * (0.55 + 0.45 * cos(a / angle * PI))
+		for j in ring:
+			var b := TAU * j / float(ring)
+			var n := (n1 * cos(b) + Vector3.BACK * sin(b)).normalized()
+			st.set_normal(n)
+			st.add_vertex(c + n * w)
+	for i in segs:
+		for j in ring:
+			var a0 := i * ring + j
+			var a1 := i * ring + (j + 1) % ring
+			var b0 := a0 + ring
+			var b1 := a1 + ring
+			st.add_index(a0); st.add_index(b0); st.add_index(a1)
+			st.add_index(a1); st.add_index(b0); st.add_index(b1)
+	return st.commit()
 
 
 func _set_prop(prop: String) -> void:
@@ -717,6 +836,7 @@ func _set_prop(prop: String) -> void:
 		_j["dumbbell_" + side].visible = prop == "dumbbell"
 	if prop == "barbell" and _barbell == null:
 		_barbell = _build_barbell()
+		tag_render_layers()
 	if _barbell:
 		_barbell.visible = prop == "barbell"
 	_hide_level_bars(prop == "barbell")
@@ -923,7 +1043,7 @@ func _rebuild() -> void:
 		_m["upper_arm_" + side].mesh = ua_mesh
 		_m["forearm_" + side].mesh = fa_mesh
 		var hs := 1.0 + 0.25 * fa
-		_m["hand_" + side].scale = Vector3(0.1, 0.12, 0.09) * hs
+		_m["hand_" + side].scale = Vector3(0.1, 0.12, 0.09) * hs * hand_size
 
 	# ---------- legs
 	var th := [
