@@ -133,10 +133,7 @@ func _process(delta: float) -> void:
 	var speed := Vector2(pos.x - _last_pos.x, pos.z - _last_pos.z).length() / maxf(delta, 0.001)
 	_last_pos = pos
 	if speed > 0.5 and not is_ragdoll and speed < 20.0:
-		body.position.y = absf(sin(Time.get_ticks_msec() * 0.012)) * 0.06
 		_step_t += delta * speed
 		if _step_t > 1.6:
 			_step_t = 0.0
 			Audio.play(&"footstep", global_position, {"volume_db": -14.0})
-	else:
-		body.position.y = lerpf(body.position.y, 0.0, minf(1.0, delta * 10.0))

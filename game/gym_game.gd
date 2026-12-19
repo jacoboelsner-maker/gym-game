@@ -32,10 +32,10 @@ var swole := SwolelordPerks.new()
 ## Gym-level station id -> sim lift id + body animation.
 const STATIONS := {
 	"squat": {"lift": "squat", "anim": "squat"},
-	"bench": {"lift": "bench", "anim": "press"},
-	"deadlift": {"lift": "deadlift", "anim": "squat"},
+	"bench": {"lift": "bench", "anim": "bench"},
+	"deadlift": {"lift": "deadlift", "anim": "deadlift"},
 	"dumbbell": {"lift": "curl", "anim": "curl"},
-	"pullup": {"lift": "row", "anim": "curl"},
+	"pullup": {"lift": "row", "anim": "pullup"},
 }
 const USE_RANGE := 1.6
 ## What's in the fridge (food ids from sim-core GSData or the content-data sheet).
