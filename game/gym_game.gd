@@ -217,7 +217,7 @@ var _push_down := false
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Every control is a named action (FlatBurrito Custom Keybinds), so keys and
-	# pad buttons both land here. F2 / F3 are fixed debug keys.
+	# pad buttons both land here. F2 / F3 / F4 are fixed debug keys.
 	if event.is_echo() or player.is_ragdoll:
 		return
 	if sim.is_set_active():
