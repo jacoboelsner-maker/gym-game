@@ -37,7 +37,7 @@ func _process(delta: float) -> void:
 		_rumble_t = 0.1
 		Pad.rumble(0.25 + 0.5 * tl.shake, 0.6 * tl.shake, 0.14)
 	if tl.struggling and not _was_struggling:
-		Audio.play(&"grunt_strain")
+		Audio.play(&"max_effort_grunt", null, {"volume_db": -6.0})  # was a typo ("grunt_strain" is not an event), so it never played
 	_was_struggling = tl.struggling
 	if player and "body" in player and player.body:
 		player.body.redness = maxf(player.body.redness, tl.shake)
