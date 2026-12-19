@@ -18,6 +18,10 @@ signal pose_changed(pose_name: String)
 signal body_rebuilt
 
 const TOON_SHADER := preload("shaders/toon.gdshader")
+## Skin gets softer, three-tone shading with warm shadows and a light sheen
+## so muscle shapes read from a distance.
+const SKIN_SHADING := {"bands": 3.0, "band_softness": 0.2, "shadow_tint": Color(0.92, 0.52, 0.5),
+	"shadow_fill": 0.34, "terminator": 0.55, "gloss": 0.35}
 const OUTLINE_SHADER := preload("shaders/outline.gdshader")
 
 const UPPER_ARM := 0.30
@@ -47,6 +51,16 @@ const TORSO_LEN := 0.76
 ## Wobble of fat and pecs. Scales with fat automatically.
 @export var jiggle_strength := 1.0
 @export var outline_width := 0.0035
+## Walk/run/jump/idle animation worked out from how the body moves in the world
+## (see body_motion.gd). Turn off for bodies that should stand still as statues.
+@export var auto_motion := true
+
+## Optional help for the motion layer: -1 = guess, 0 = in the air, 1 = on the floor.
+var grounded := -1
+## True while holding a prop: arms reach forward.
+var carrying := false
+## The walk / run / jump / idle layer. Its footstep and landed signals are public.
+var motion := CartoonBodyMotion.new()
 
 ## Temporary muscle swell after training, decays to 0 over ~20 s.
 var pump := 0.0
@@ -86,6 +100,23 @@ var _blink_t := 2.0
 var _jigglers: Array = []
 var _active_prop := ""
 var _stiff := 1.0
+var _free := 1.0        # 1 = arms free to swing (not posing or lifting)
+var _lift := ""         # exercise whose set pose we're holding ("" = none)
+var _pose_gen := 0      # bumps on every play_pose, so an old rep stops itself
+var _blend_from := {}
+var _blend_to := {}
+var _blend_t := 0.0
+var _blend_dur := 0.0
+var _blend_grind := false
+var _body_rot := Vector3.ZERO     # degrees, springs toward the pose's body_rot
+var _body_rot_vel := Vector3.ZERO
+var _body_pos := Vector3.ZERO
+var _body_pos_vel := Vector3.ZERO
+var _feet := Vector3.ZERO
+var _hang := 0.0
+var _barbell: Node3D
+var _hidden_bars: Array = []
+var _plant_xf := Transform3D.IDENTITY
 
 var _pivot: Node3D
 var _hips: Node3D
@@ -159,8 +190,12 @@ func pose_names() -> Array:
 
 func play_pose(pose_name: String) -> void:
 	current_pose = pose_name
+	_pose_gen += 1
+	_busy = false
+	_lift = ""
+	_blend_dur = 0.0
 	_pose_target = CartoonBodyPoses.resolve(pose_name)
-	_set_prop("")
+	_set_prop(str(_pose_target.get("prop", "")))
 	if pose_name in CartoonBodyPoses.SHOWCASE:
 		add_pump(0.25)
 		kick_jiggle(Vector3(0, -0.6, 0))
@@ -172,42 +207,93 @@ func is_busy() -> bool:
 	return _busy
 
 
-## One rep of "curl", "squat" or "press". Awaitable. Ignored while another rep runs.
+## Get into position for a set: lie on the bench, grab the bar, hang from
+## the pull-up bar... exercise is a key of CartoonBodyPoses.LIFTS: "curl",
+## "press", "squat", "bench", "deadlift" or "pullup". play_pose("relaxed")
+## (or end_set) gets back up.
+func begin_set(exercise: String) -> void:
+	var lift: Dictionary = CartoonBodyPoses.LIFTS.get(exercise, {})
+	if lift.is_empty():
+		return
+	_pose_gen += 1
+	_busy = false
+	_lift = exercise
+	current_pose = str(lift["rest"])
+	_blend_pose(CartoonBodyPoses.resolve(current_pose), 0.35)
+	_set_prop(str(_blend_to.get("prop", "")))
+
+
+func end_set() -> void:
+	play_pose("relaxed")
+
+
+## The exercise whose set position we're in, or "".
+func current_lift() -> String:
+	return _lift
+
+
+## One rep of any lift in CartoonBodyPoses.LIFTS. Awaitable. Ignored while
+## another rep runs. Gets into the set position first if needed.
 func do_rep(exercise := "curl", grow := 0.0) -> void:
 	if _busy:
 		return
+	if not CartoonBodyPoses.LIFTS.has(exercise):
+		exercise = "curl"
+	var lift: Dictionary = CartoonBodyPoses.LIFTS[exercise]
+	if _lift != exercise:
+		begin_set(exercise)
+		await _wait(0.35)
 	_busy = true
-	var down := exercise + "_down"
-	var up := exercise + "_up"
-	_set_prop("dumbbell" if exercise in ["curl", "press"] else "")
-	_pose_target = CartoonBodyPoses.resolve(down)
-	await _wait(0.18)
-	if exercise == "squat":
-		# lower = squash, drive up = stretch
-		_pose_target = CartoonBodyPoses.resolve(down)
-		await _wait(0.45)
-		_squash_vel -= 3.5
-		kick_jiggle(Vector3(0, -1.0, 0))
-		await _wait(0.12)
-		_pose_target = CartoonBodyPoses.resolve(up)
-		_squash_vel += 5.0
-		await _wait(0.4)
+	var gen := _pose_gen
+	var rest := CartoonBodyPoses.resolve(str(lift["rest"]))
+	var work := CartoonBodyPoses.resolve(str(lift["work"]))
+	var lift_go: bool = lift["lift"] == "go"
+	# A little dip before moving (anticipation).
+	_squash_vel -= 1.2
+	kick_jiggle(Vector3(0, -0.4, 0))
+	# There...
+	_blend_pose(work, float(lift["go"]), lift_go)
+	await _wait(float(lift["go"]))
+	if gen != _pose_gen:
+		return
+	if lift_go:
+		_lockout(exercise)
 	else:
-		_pose_target = CartoonBodyPoses.resolve(up)
-		_squash_vel += 2.5
-		await _wait(0.32)
-		_bicep_pop = 1.0
-		_squash_vel -= 3.0
-		kick_jiggle(Vector3(0, -0.8, 0.2))
-		await _wait(0.25)
-		_pose_target = CartoonBodyPoses.resolve(down)
-		await _wait(0.4)
+		_squash_vel -= 2.5              # bottom of a squat / bar touches the chest
+		kick_jiggle(Vector3(0, -1.0, 0))
+	await _wait(float(lift["hold"]))
+	if gen != _pose_gen:
+		return
+	# ...and back again.
+	_blend_pose(rest, float(lift["back"]), not lift_go)
+	await _wait(float(lift["back"]))
+	if gen != _pose_gen:
+		return
+	if not lift_go:
+		_lockout(exercise)
 	redness = minf(redness + 0.12, 1.0)
 	add_pump(0.06)
 	if grow > 0.0:
 		train(exercise, grow)
 	_busy = false
 	rep_finished.emit(exercise)
+
+
+## Top of the lift: stretch up, pop the muscles, wobble the fat.
+func _lockout(exercise: String) -> void:
+	_squash_vel += 3.0
+	_bicep_pop = 1.0 if exercise in ["curl", "pullup"] else 0.5
+	kick_jiggle(Vector3(0, -0.8, 0.2))
+
+
+## Move the pose target smoothly to `to` over `dur` seconds (springs still
+## add a cartoon overshoot on top). ease_in = slow start, like a heavy grind.
+func _blend_pose(to: Dictionary, dur: float, grind := false) -> void:
+	_blend_from = _pose_target.duplicate()
+	_blend_to = to
+	_blend_t = 0.0
+	_blend_dur = maxf(dur, 0.01)
+	_blend_grind = grind
 
 
 func add_pump(amount: float) -> void:
@@ -263,6 +349,21 @@ func _process(delta: float) -> void:
 	if _dirty and _rebuild_cd <= 0.0:
 		_rebuild()
 		_rebuild_cd = 0.05
+	if _blend_dur > 0.0:
+		_blend_t = minf(_blend_t + delta / _blend_dur, 1.0)
+		var u := _blend_t
+		# Heavy part: slow out of the hole, speeds up past the sticking point.
+		u = u * u * (3.0 - 2.0 * u) if not _blend_grind else pow(u, 1.6) * (1.0 - u) + (u * u * (3.0 - 2.0 * u)) * u
+		_pose_target = CartoonBodyPoses.mix(_blend_from, _blend_to, u)
+		if _blend_t >= 1.0:
+			_blend_dur = 0.0
+	# Walk / run / jump / idle layer (additive on top of the pose).
+	var free_target := 1.0 if (current_pose == "relaxed" and not _busy) else 0.0
+	_free = move_toward(_free, free_target, delta * 4.0)
+	if auto_motion:
+		var muscle: float = (_d.chest + _d.shoulders + _d.back + _d.arms + _d.quads) / 5.0
+		motion.update(self, delta, grounded, carrying, _free, muscle, _d.fat)
+		_squash_vel += motion.take_squash()
 	# Physics-ish springs in fixed substeps (stable even at low frame rates).
 	var steps := int(ceil(delta / (1.0 / 120.0)))
 	var h := delta / float(steps)
@@ -279,6 +380,8 @@ func _step_springs(h: float) -> void:
 	for name in _springs:
 		var s: Dictionary = _springs[name]
 		var tgt: Vector3 = _pose_target.get(name, Vector3.ZERO) * (PI / 180.0)
+		if auto_motion:
+			tgt += motion.add.get(name, Vector3.ZERO)
 		if name.begins_with("shoulder"):
 			# keep big lats / bellies from swallowing the arms
 			var out: float = (maxf(_d.back, _d.fat) * 14.0 + _d.shoulders * 4.0) * (PI / 180.0)
@@ -288,6 +391,14 @@ func _step_springs(h: float) -> void:
 	var ht: Vector3 = _pose_target.get("hips_offset", Vector3.ZERO)
 	_hips_off_vel += ((ht - _hips_off) * 160.0 - _hips_off_vel * 2.0 * sqrt(160.0) * 0.55) * h
 	_hips_off += _hips_off_vel * h
+	var brt: Vector3 = _pose_target.get("body_rot", Vector3.ZERO)
+	_body_rot_vel += ((brt - _body_rot) * 120.0 - _body_rot_vel * 2.0 * sqrt(120.0) * 0.7) * h
+	_body_rot += _body_rot_vel * h
+	var bpt: Vector3 = _pose_target.get("body_pos", Vector3.ZERO)
+	_body_pos_vel += ((bpt - _body_pos) * 140.0 - _body_pos_vel * 2.0 * sqrt(140.0) * 0.6) * h
+	_body_pos += _body_pos_vel * h
+	_feet = _feet.lerp(_pose_target.get("feet", Vector3.ZERO), 12.0 * h)
+	_hang = lerpf(_hang, float(_pose_target.get("hang", 0.0)), 12.0 * h)
 	var yt: float = float(_pose_target.get("yaw", 0.0)) + _yaw_base
 	_yaw_vel += ((yt - _yaw) * 90.0 - _yaw_vel * 2.0 * sqrt(90.0) * 0.5) * h
 	_yaw += _yaw_vel * h
@@ -312,15 +423,22 @@ func _apply_pose() -> void:
 	# Squash & stretch with volume preservation.
 	var sy := 1.0 + _squash
 	var sxz := 1.0 / sqrt(maxf(sy, 0.3))
-	_pivot.scale = Vector3(sxz, sy, sxz)
 	var breathe := sin(_time * 2.2) * 0.012
-	_pivot.rotation.y = deg_to_rad(_yaw)
-	_hips.position = Vector3(0, HIPS_Y, 0) + _hips_off
+	# Whole-body placement (lying on a bench, hanging from a bar), then the
+	# turn/lean, then squash & stretch.
+	var place := Basis.from_euler(_body_rot * (PI / 180.0))
+	var turn := Basis.from_euler(Vector3(0.0, deg_to_rad(_yaw), motion.lean.z if auto_motion else 0.0))
+	var squash := Basis.from_scale(Vector3(sxz, sy, sxz))
+	_pivot.transform = Transform3D(place * turn * squash, _body_pos)
+	# Same without the turn: what the feet are planted against.
+	_plant_xf = Transform3D(place * Basis.from_euler(Vector3(0.0, 0.0, motion.lean.z if auto_motion else 0.0)) * squash, _body_pos)
+	_hips.position = Vector3(0, HIPS_Y, 0) + _hips_off + (motion.hips if auto_motion else Vector3.ZERO)
 	_m.torso.scale = Vector3(1.0 + _flare * 0.16 + breathe, 1.0, 1.0 + breathe * 0.6)
 	var pop := 1.0 + _bicep_pop * 0.22
 	for side in ["l", "r"]:
 		_m["upper_arm_" + side].scale = Vector3(pop, 1.0, pop)
 	_solve_legs()
+	_place_barbell()
 
 
 ## Planar two-bone IK so the feet stay planted whatever the hips do.
@@ -331,6 +449,15 @@ func _solve_legs() -> void:
 		var ankle: Node3D = _j["ankle_" + side]
 		var hip_pos := _hips.position + _hips.basis * hip.position
 		var foot := Vector3(hip.position.x, ANKLE_H, 0.0)
+		var toe := 0.0
+		if auto_motion:
+			foot += motion.foot[side]
+			toe = motion.foot_pitch[side]
+		# Feet stay planted on the floor (character root space) whatever the
+		# body does: lean, squash, lie down. Hanging legs just dangle.
+		var planted := _plant_xf.affine_inverse() * (foot + _feet)
+		foot = planted.lerp(foot + _feet, _hang)
+		toe += _body_rot.x * (PI / 180.0) * (1.0 - _hang)
 		var dy := foot.y - hip_pos.y
 		var dz := foot.z - hip_pos.z
 		var dist := clampf(sqrt(dy * dy + dz * dz), 0.1, THIGH + SHIN - 0.0005)
@@ -342,7 +469,7 @@ func _solve_legs() -> void:
 		var spread: float = 0.04 + _d.quads * 0.05 + _d.fat * 0.05
 		hip.rotation = Vector3(thigh_x, 0.0, spread if side == "l" else -spread)
 		knee.rotation = Vector3(knee_x, 0.0, 0.0)
-		ankle.rotation = Vector3(-(thigh_x + knee_x) - _hips.rotation.x, 0.0, -hip.rotation.z)
+		ankle.rotation = Vector3(-(thigh_x + knee_x) - _hips.rotation.x - toe, 0.0, -hip.rotation.z)
 
 
 func _update_face(delta: float) -> void:
@@ -446,7 +573,7 @@ func _build_rig() -> void:
 	_unit_sphere.height = 1.0
 	_unit_sphere.radial_segments = 24
 	_unit_sphere.rings = 12
-	_mat_skin = _toon(skin_color)
+	_mat_skin = _toon(skin_color, true, SKIN_SHADING)
 	_mat_skin.set_shader_parameter("oil", oil)
 	_mats["shorts"] = _toon(shorts_color)
 	_mats["shoe"] = _toon(shoe_color)
@@ -578,6 +705,83 @@ func _set_prop(prop: String) -> void:
 	_active_prop = prop
 	for side in ["l", "r"]:
 		_j["dumbbell_" + side].visible = prop == "dumbbell"
+	if prop == "barbell" and _barbell == null:
+		_barbell = _build_barbell()
+	if _barbell:
+		_barbell.visible = prop == "barbell"
+	_hide_level_bars(prop == "barbell")
+
+
+func _build_barbell() -> Node3D:
+	var root := Node3D.new()
+	root.name = "barbell"
+	_pivot.add_child(root)
+	var bar := CylinderMesh.new()
+	bar.top_radius = 0.018
+	bar.bottom_radius = 0.018
+	bar.height = 1.7
+	bar.radial_segments = 12
+	var bar_mi := MeshInstance3D.new()
+	bar_mi.mesh = bar
+	bar_mi.material_override = _mats.metal
+	bar_mi.rotation = Vector3(0, 0, PI / 2)
+	root.add_child(bar_mi)
+	var colors := [Color(0.2, 0.45, 0.95), Color(0.95, 0.85, 0.2)]
+	for e in [-1.0, 1.0]:
+		for i in 2:
+			var plate := CylinderMesh.new()
+			plate.top_radius = 0.225 - i * 0.06
+			plate.bottom_radius = plate.top_radius
+			plate.height = 0.05
+			plate.radial_segments = 24
+			var pm := MeshInstance3D.new()
+			pm.mesh = plate
+			pm.material_override = _toon(colors[i])
+			pm.rotation = Vector3(0, 0, PI / 2)
+			pm.position = Vector3((0.62 + i * 0.055) * e, 0, 0)
+			root.add_child(pm)
+		var collar := CylinderMesh.new()
+		collar.top_radius = 0.035
+		collar.bottom_radius = 0.035
+		collar.height = 0.04
+		var cm := MeshInstance3D.new()
+		cm.mesh = collar
+		cm.material_override = _mats.metal
+		cm.rotation = Vector3(0, 0, PI / 2)
+		cm.position = Vector3(0.58 * e, 0, 0)
+		root.add_child(cm)
+	return root
+
+
+## Keep the barbell in both hands: centred between them, along the grip.
+func _place_barbell() -> void:
+	if _barbell == null or not _barbell.visible:
+		return
+	var gl: Vector3 = _pivot.to_local(_j.wrist_l.global_transform * Vector3(0, -0.055, 0))
+	var gr: Vector3 = _pivot.to_local(_j.wrist_r.global_transform * Vector3(0, -0.055, 0))
+	var x := (gl - gr)
+	if x.length() < 0.01:
+		x = Vector3.RIGHT
+	x = x.normalized()
+	var up := Vector3.UP if absf(x.dot(Vector3.UP)) < 0.9 else Vector3.BACK
+	var z := x.cross(up).normalized()
+	var y := z.cross(x).normalized()
+	_barbell.transform = Transform3D(Basis(x, y, z), (gl + gr) * 0.5)
+
+
+## Hide the gym's own barbell while we hold ours, so there aren't two.
+func _hide_level_bars(hide: bool) -> void:
+	for n in _hidden_bars:
+		if is_instance_valid(n):
+			n.visible = true
+	_hidden_bars.clear()
+	if not hide or not is_inside_tree() or not is_visible_in_tree():
+		return
+	for n in get_tree().get_nodes_in_group("barbell"):
+		if n is Node3D and n != _barbell and (n as Node3D).visible \
+				and (n as Node3D).global_position.distance_to(global_position) < 1.8:
+			(n as Node3D).visible = false
+			_hidden_bars.append(n)
 
 
 ## Muscle value including the temporary pump (can exceed 1 slightly).
@@ -638,10 +842,13 @@ func _rebuild() -> void:
 		var sgn := 1.0 if side == "l" else -1.0
 		var pec: MeshInstance3D = _m["pec_" + side]
 		var jg := _jiggler_for(pec)
-		jg.rest = Vector3((0.07 + 0.03 * ch + 0.02 * f) * sgn, 0.03 - 0.06 * f, pec_ring.rzf * 0.78 + pec_ring.cz)
+		# Muscle pecs are wide, flat slabs that sweep up toward the armpit;
+		# fat makes them rounder and lets them sag (the "moobs" gag).
+		jg.rest = Vector3((0.075 + 0.03 * ch + 0.02 * f) * sgn, 0.045 + 0.01 * ch - 0.075 * f, pec_ring.rzf * 0.74 + pec_ring.cz)
 		jg.amount = 0.25 + f * 1.6 + ch * 0.3
-		pec.scale = Vector3(pec_size * 1.25 + 0.04, pec_size * 0.85 + 0.035 + 0.04 * f, pec_size * 0.75 + 0.03)
-		pec.rotation = Vector3(0, 0, sgn * deg_to_rad(8 + 14 * f))
+		var flat := lerpf(0.62, 0.85, f)
+		pec.scale = Vector3(pec_size * 1.45 + 0.045, pec_size * 0.72 + 0.03 + 0.05 * f, (pec_size * 0.75 + 0.03) * flat)
+		pec.rotation = Vector3(deg_to_rad(-8.0 * (1.0 - f)), sgn * deg_to_rad(10.0), sgn * deg_to_rad(16.0 - 4.0 * f))
 		var glute: MeshInstance3D = _m["glute_" + side]
 		var gjg := _jiggler_for(glute)
 		var gring: Dictionary = _torso_at.call(-0.02)
