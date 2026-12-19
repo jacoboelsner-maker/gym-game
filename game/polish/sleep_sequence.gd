@@ -50,9 +50,10 @@ func _ready() -> void:
 func _input(event: InputEvent) -> void:
 	if not running:
 		return
-	if (event is InputEventKey or event is InputEventMouseButton) and event.pressed:
+	var pad_ev := event is InputEventJoypadButton or event is InputEventJoypadMotion
+	if (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton) and event.is_pressed():
 		_skip = true
-	if event is InputEventKey or event is InputEventMouseButton:
+	if event is InputEventKey or event is InputEventMouseButton or pad_ev:
 		get_viewport().set_input_as_handled()
 
 

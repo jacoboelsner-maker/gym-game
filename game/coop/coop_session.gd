@@ -59,7 +59,10 @@ func _ready() -> void:
 	CoopNet.game_event.connect(_on_event)
 	get_tree().node_added.connect(_on_node_added)
 	CoopNet.hosting_started.connect(_on_hosting_started)
-	_setup_steam()
+	# Steam starts only when co-op needs it (see _steam_ready). Launched from a
+	# Steam invite ("+connect_lobby") it starts right away to join.
+	if SteamBackend.lobby_from_command_line() != 0 or args.get("transport", "") == "steam":
+		_steam_ready()
 	if args.has("name"):
 		UiBus.local_name = args["name"]
 	if args.has("host"):
@@ -86,7 +89,7 @@ func _ready() -> void:
 func transport_kind() -> String:
 	if args.has("transport"):
 		return args["transport"]
-	return "steam" if SteamBackend.available() else "enet"
+	return "steam" if _steam_ready() else "enet"
 
 
 func _transport_options() -> Dictionary:
@@ -122,7 +125,7 @@ func _on_hosting_started(code: String) -> void:
 
 
 func _fill_name() -> void:
-	if (UiBus.local_name == "You" or UiBus.local_name.strip_edges() == "") and SteamBackend.available():
+	if (UiBus.local_name == "You" or UiBus.local_name.strip_edges() == "") and _steam_ready():
 		UiBus.local_name = SteamBackend.my_name()
 	CoopNet.local_name = UiBus.local_name
 
@@ -149,11 +152,29 @@ func _on_join_requested(code: String) -> void:
 
 # ------------------------------------------------------------------ Steam
 
-func _setup_steam() -> void:
+var _steam_hooked := false
+var _steam_reason_shown := false
+
+
+## Starts Steam the first time co-op needs it (opening the co-op menu, hosting,
+## joining) and hooks its invite signals. Not at boot: while the game is
+## connected to Steam as the test app 480 ("Spacewar"), Steam Input grabs the
+## Xbox controller and the game only sees a dead virtual pad. Solo play never
+## touches Steam, so the controller just works there.
+func _steam_ready() -> bool:
 	if not SteamBackend.available():
-		if Engine.has_singleton("Steam"):
+		if Engine.has_singleton("Steam") and not _steam_reason_shown:
+			_steam_reason_shown = true
 			print("Steam: ", SteamBackend.init_error)
-		return
+		return false
+	if not _steam_hooked:
+		_steam_hooked = true
+		_setup_steam()
+		Pad.steam_started()
+	return true
+
+
+func _setup_steam() -> void:
 	print("Steam: ready as ", SteamBackend.my_name())
 	var s := SteamBackend.steam()
 	# A friend's invite accepted (or "Join game" in the friends list) while we're running.
@@ -237,13 +258,13 @@ func _on_node_added(n: Node) -> void:
 
 func _prefill_name(menu: Node) -> void:
 	var e := menu.find_child("NameEdit", true, false) as LineEdit if is_instance_valid(menu) else null
-	if e and e.text.strip_edges() == "" and SteamBackend.available():
+	if e and e.text.strip_edges() == "" and _steam_ready():
 		e.text = SteamBackend.my_name()
 
 
 ## Steam: show a button per friend who is hosting a gym right now.
 func _add_friend_gyms(popup: Node) -> void:
-	if not is_instance_valid(popup) or not SteamBackend.available():
+	if not is_instance_valid(popup) or not _steam_ready():
 		return
 	var code := popup.find_child("CodeEdit", true, false) as LineEdit
 	if code == null:
