@@ -74,6 +74,8 @@ func _ready() -> void:
 	add_child(ver)
 
 	await get_tree().process_frame
+	if not is_inside_tree():   # menu already left (e.g. a button pressed in its first frame)
+		return
 	UiFx.idle_wobble(title, 2.0, 2.4)
 	var i := 0
 	for b in _buttons.get_children():
