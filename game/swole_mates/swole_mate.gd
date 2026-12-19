@@ -59,6 +59,8 @@ func _ready() -> void:
 		if kind == "weight":
 			personal_record.emit(self, lift_id, value))
 	recovered.connect(func(): if state == State.THINK: _timer = 0.5)
+	# Flop as themselves, not as grey ovals (game/ragdoll_skin.gd).
+	ragdolled.connect(func(_r): if is_instance_valid(ragdoll_body): RagdollSkin.attach(body, ragdoll_body, _visual))
 	_on_body_changed(sim.get_body_snapshot(), true)
 	_timer = randf_range(0.5, 2.5)   # don't all move on the same frame
 

@@ -190,6 +190,12 @@ func _find_target() -> void:
 		if d < best_d:
 			best_d = d
 			best = {kind = "pose", node = n}
+	# A loose plate or dumbbell right in front of you beats the fridge's
+	# generous range, so E picks it up instead of eating chicken.
+	if best.get("kind", "") == "food" and player.held == null:
+		var prop: Node3D = player._nearest_prop(1.7)
+		if prop and _flat_dist(p, prop.global_position) < best_d:
+			best = {}
 	_target = best
 	hud.set_prompt(_prompt_text())
 
@@ -651,7 +657,7 @@ func _open_shop() -> void:
 	player.input_locked = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hud.set_prompt("")
-	UiBus.feed_message.emit("Shop trip (1 hour). B or Esc to leave.", Color.WHITE)
+	UiBus.feed_message.emit("Shop trip (1 hour). %s or %s to leave." % [Keybinds.label("open_shop"), "B" if Pad.using_pad else "Esc"], Color.WHITE)
 
 
 func _close_shop() -> void:
@@ -660,6 +666,7 @@ func _close_shop() -> void:
 	shop_ui = null
 	_shop_layer = null
 	player.input_locked = false
+	player.no_flop_until = Time.get_ticks_msec() + 300   # B leaves the shop and is also flop
 	Shop.save_game(shop_save_path)
 
 

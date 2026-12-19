@@ -45,7 +45,8 @@ static func build(root: Node3D) -> void:
 	trash_cans(o, Vector3(-5.7, 0, 0.6))
 	car(o, Vector3(-7, 0, 12.4), 90.0, Color("06d6a0"))
 	car(o, Vector3(13, 0, 17.6), -90.0, Color("ff9f1c"))
-	hoop(o, Vector3(0, 3.15, 0.05))
+	# Off to the side: centred over the door it covered the IRON DISTRICT sign.
+	hoop(o, Vector3(4.25, 2.55, 0.05))
 
 
 static func house(parent: Node3D, pos: Vector3, rot_y: float, wall: Color, roof: Color) -> void:

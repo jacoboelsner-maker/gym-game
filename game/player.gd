@@ -116,7 +116,13 @@ func set_camera_yaw(yaw: float) -> void:
 func ragdoll(impulse: Vector3 = Vector3.ZERO, reason: StringName = &"hit", faceplant_dir: Vector3 = Vector3.ZERO) -> void:
 	if reason == &"flop" and Time.get_ticks_msec() < no_flop_until:
 		return
+	var was := is_ragdoll
 	super.ragdoll(impulse, reason, faceplant_dir)
+	if is_ragdoll and not was and is_instance_valid(ragdoll_body):
+		# Flop as yourself, not as a pile of grey ovals (game/ragdoll_skin.gd).
+		_visual.visible = true
+		if not using_blender:
+			RagdollSkin.attach(body, ragdoll_body, _visual)
 
 
 func _read_input() -> void:
@@ -134,6 +140,12 @@ func _read_input() -> void:
 
 func _process(delta: float) -> void:
 	cam_pivot.global_position = get_focus_point() + Vector3(0, 0.1, 0)
+	# Backed into a wall (or flopped against the fridge) the spring arm pulls
+	# the camera into your own head. Fade the body out instead of filling the
+	# screen with a giant close-up of skin.
+	var too_close := camera.global_position.distance_to(cam_pivot.global_position) < 0.75
+	if body.visible == too_close and not using_blender:
+		body.visible = not too_close
 	_npc_scan -= delta
 	if _npc_scan <= 0.0:
 		_npc_scan = 1.0

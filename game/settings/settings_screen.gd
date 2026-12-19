@@ -459,7 +459,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_hide_overlay()
 		return
-	if Keybinds.pressed(event, &"ui_cancel") or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B):
+	if Keybinds.pressed(event, &"ui_cancel") or Keybinds.pressed(event, &"ui_pause") or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B):
 		get_viewport().set_input_as_handled()
 		close()
 	elif event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
