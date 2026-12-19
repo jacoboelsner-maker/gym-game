@@ -30,9 +30,17 @@ var _pool_2d: Array[AudioStreamPlayer] = []
 var _pool_3d: Array[AudioStreamPlayer3D] = []
 var _music_base: AudioStreamPlayer
 var _music_hype: AudioStreamPlayer
-var _music_streams: Dictionary = {}
+var _music_streams: Dictionary = {}   # the current track's {"base","hype"}
+var _tracks: Array = []               # generated tracks: {"index","name","mood","streams"}
 var _music_thread: Thread
 var _music_wanted := false
+var _music_mood := "any"              # "any" | "day" | "calm" | "night"
+var _music_gap := false               # waiting in a quiet gap between tracks
+var _music_epoch := 0                 # bumps to cancel a pending gap timer
+var _music_bag: Array = []            # shuffled track indexes still to play
+var _last_track := -1
+var current_track_name := ""
+signal music_track_changed(track_name: String)
 var _intensity := 0.0
 var _duck_db := 0.0
 var _duck_tween: Tween
@@ -124,8 +132,20 @@ func play_music(fade_in: float = 1.0) -> void:
 	_music_wanted = true
 	if not is_music_ready:
 		return  # starts automatically when generation finishes
-	if _music_base.playing:
+	if _music_base.playing or _music_gap:
 		return
+	_start_next_track(fade_in)
+
+
+## Plays the next playlist track now (used at start, and after quiet gaps).
+func _start_next_track(fade_in: float) -> void:
+	var track := _pick_track()
+	if track.is_empty():
+		return
+	_music_gap = false
+	_last_track = int(track["index"])
+	current_track_name = String(track["name"])
+	_music_streams = track["streams"]
 	_music_base.stream = _music_streams["base"]
 	_music_hype.stream = _music_streams["hype"]
 	_music_base.volume_db = -60.0
@@ -136,10 +156,89 @@ func play_music(fade_in: float = 1.0) -> void:
 		var target := _music_base.volume_db
 		_music_base.volume_db = -60.0
 		create_tween().tween_property(_music_base, "volume_db", target, fade_in)
+	music_track_changed.emit(current_track_name)
+
+
+## Shuffle-bag pick: every track plays once before any repeats, never the same twice in a
+## row, and tracks matching the mood are preferred.
+func _pick_track() -> Dictionary:
+	if _tracks.is_empty():
+		return {}
+	var usable: Array = []
+	for t in _tracks:
+		if _music_mood == "any" or t["mood"] == _music_mood or t["mood"] == "calm":
+			usable.append(t)
+	if usable.is_empty():
+		usable = _tracks
+	var fresh: Array = []
+	for t in usable:
+		if int(t["index"]) in _music_bag and int(t["index"]) != _last_track:
+			fresh.append(t)
+	if fresh.is_empty():
+		_music_bag.clear()
+		for t in _tracks:
+			_music_bag.append(int(t["index"]))
+		for t in usable:
+			if int(t["index"]) != _last_track:
+				fresh.append(t)
+		if fresh.is_empty():
+			fresh = usable
+	var chosen: Dictionary = fresh[_rng.randi_range(0, fresh.size() - 1)]
+	_music_bag.erase(int(chosen["index"]))
+	return chosen
+
+
+func _on_track_finished() -> void:
+	if not _music_wanted or _music_gap:
+		return
+	# A quiet gap: 5-14 s of just gym sounds before the next track fades in.
+	_music_gap = true
+	_music_epoch += 1
+	var epoch := _music_epoch
+	var gap := _rng.randf_range(5.0, 14.0)
+	get_tree().create_timer(gap).timeout.connect(func() -> void:
+		if epoch == _music_epoch and _music_wanted and _music_gap:
+			_music_gap = false
+			_start_next_track(3.0))
+
+
+## "day", "calm", "night" or "any". Takes effect at the next track; if the current track
+## doesn't fit the new mood it fades out and a fitting one starts.
+func set_music_mood(mood: String, switch_now: bool = true) -> void:
+	if mood == _music_mood:
+		return
+	_music_mood = mood
+	if not switch_now or not _music_base.playing:
+		return
+	for t in _tracks:
+		if t["name"] == current_track_name:
+			if mood == "any" or t["mood"] == mood or t["mood"] == "calm":
+				return
+	skip_music(2.0)
+
+
+## Fades the current track out and starts the next one.
+func skip_music(fade: float = 1.5) -> void:
+	if not _music_wanted:
+		return
+	_music_epoch += 1
+	var epoch := _music_epoch
+	_music_gap = true
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(_music_base, "volume_db", -60.0, fade)
+	tw.tween_property(_music_hype, "volume_db", -60.0, fade)
+	tw.chain().tween_callback(func() -> void:
+		_music_base.stop()
+		_music_hype.stop()
+		if epoch == _music_epoch and _music_wanted:
+			_music_gap = false
+			_start_next_track(1.5))
 
 
 func stop_music(fade_out: float = 1.0) -> void:
 	_music_wanted = false
+	_music_gap = false
+	_music_epoch += 1
 	if not _music_base.playing:
 		return
 	if fade_out <= 0.0:
@@ -275,6 +374,7 @@ func _build_pools() -> void:
 	_music_hype.name = "MusicHype"
 	_music_hype.bus = "Music"
 	add_child(_music_hype)
+	_music_base.finished.connect(_on_track_finished)
 
 
 func _grab_2d() -> AudioStreamPlayer:
@@ -355,19 +455,26 @@ func _load_files(paths: Array) -> Array:
 
 
 func _generate_music_threaded() -> void:
-	var t0 := Time.get_ticks_msec()
-	var streams := GymMusicSynth.generate_streams()
-	_on_music_generated.call_deferred(streams, Time.get_ticks_msec() - t0)
+	# One track at a time, so music can start as soon as the first one is done.
+	for i in GymMusicTracks.count():
+		var t0 := Time.get_ticks_msec()
+		var style := GymMusicTracks.style_for(i)
+		var streams := GymMusicSynth.generate_streams(int(style.get("seed", 7)), style)
+		_on_track_generated.call_deferred(i, streams, Time.get_ticks_msec() - t0)
 
 
-func _on_music_generated(streams: Dictionary, ms: int) -> void:
-	_music_thread.wait_to_finish()
-	_music_streams = streams
-	is_music_ready = true
-	print("Audio: generated music loop (%.1f s) in %d ms" % [GymMusicSynth.loop_seconds(), ms])
-	music_ready.emit()
-	if _music_wanted:
-		play_music()
+func _on_track_generated(index: int, streams: Dictionary, ms: int) -> void:
+	var style := GymMusicTracks.style_for(index)
+	_tracks.append({"index": index, "name": style["name"], "mood": style["mood"], "streams": streams})
+	_music_bag.append(index)
+	print("Audio: generated track '%s' (%.0f s) in %d ms" % [style["name"], GymMusicSynth.loop_seconds(style), ms])
+	if index == GymMusicTracks.count() - 1:
+		_music_thread.wait_to_finish()
+	if not is_music_ready:
+		is_music_ready = true
+		music_ready.emit()
+		if _music_wanted:
+			play_music()
 
 
 func _set_duck(db: float) -> void:
