@@ -166,9 +166,16 @@ func is_local_done() -> bool:
 	return _local_done
 
 
+## Off when something else (the polish sleep sequence) shows its own DAY N,
+## so the banner doesn't pop up over the night fade before the zZz card.
+var big_day_banner := true
+
+
 ## Big "DAY 2" banner when the day flips. Resets the done button.
 func show_new_day(day: int) -> void:
 	_set_local_done(false, false)
+	if not big_day_banner:
+		return
 	var l := UiTheme.title_label("DAY %d" % day, 120, UiTheme.YELLOW)
 	l.name = "DayBanner"
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE

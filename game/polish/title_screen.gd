@@ -45,6 +45,7 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Audio.play_music(3.0)
 	_build()
+	_focus_first.call_deferred()
 
 
 func _place_cam(t: float) -> void:
@@ -66,11 +67,33 @@ func _input(event: InputEvent) -> void:
 	# The settings screen on top handles its own input.
 	if is_instance_valid(_settings):
 		return
-	# Keep game keys (E, N, R...) from reaching the gym while the title is up.
-	if visible and event is InputEventKey:
-		if event.pressed and not event.echo and event.keycode in [KEY_ENTER, KEY_KP_ENTER] and not _confirm.visible:
+	if not visible or not (event is InputEventKey):
+		return
+	# Arrow keys / Tab / Enter on a focused menu button: let the buttons handle it.
+	var focus := get_viewport().gui_get_focus_owner()
+	var nav := false
+	for a in [&"ui_up", &"ui_down", &"ui_left", &"ui_right", &"ui_accept", &"ui_focus_next", &"ui_focus_prev"]:
+		if event.is_action(a):
+			nav = true
+	if nav and focus and is_ancestor_of(focus) and focus.is_visible_in_tree():
+		return
+	if event.pressed and not event.echo:
+		if event.is_action_pressed(&"ui_cancel") and _confirm.visible:
+			_show_confirm(false)
+		elif event.keycode in [KEY_ENTER, KEY_KP_ENTER] and not _confirm.visible:
 			_start_pressed()
-		get_viewport().set_input_as_handled()
+		elif nav:
+			_focus_first()
+	# Keep game keys (E, N, R...) from reaching the gym while the title is up.
+	get_viewport().set_input_as_handled()
+
+
+func _focus_first() -> void:
+	var box: Control = _confirm if _confirm.visible else _menu
+	for c in box.get_children():
+		if c is Button and c.is_visible_in_tree():
+			c.grab_focus()
+			return
 
 
 func _has_save() -> bool:
@@ -197,6 +220,7 @@ func _open_creator(play: bool) -> void:
 func _show_confirm(on: bool) -> void:
 	_menu.visible = not on
 	_confirm.visible = on
+	_focus_first.call_deferred()
 
 
 ## Co-op: host or join from the ui-hud main menu (game/coop/coop_session.gd).

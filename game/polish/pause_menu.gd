@@ -68,18 +68,36 @@ func open() -> void:
 	# In co-op the world keeps running: friends are still lifting.
 	get_tree().paused = not CoopNet.is_online()
 	Audio.duck_music(-8.0, 0.6)
+	# Keyboard and pad users get a highlighted RESUME straight away.
+	for c in find_children("*", "Button", true, false):
+		if c.is_visible_in_tree():
+			c.grab_focus.call_deferred()
+			break
 
 
 func close() -> void:
 	visible = false
 	get_tree().paused = false
 	polish.prompt_bar.show_help(false)
-	Input.mouse_mode = _was_mouse
+	for s in get_children():
+		if s is GameSettingsScreen:
+			s.close()
+	var pl := polish.player()
+	if pl and "no_flop_until" in pl:
+		pl.no_flop_until = Time.get_ticks_msec() + 300   # B closes this menu and is also flop
+	# Back to playing: grab the mouse again (Esc already let it go before we opened).
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not polish.is_busy() else _was_mouse
 	Audio.save_settings()
 
 
 func _open_settings(tab: String) -> void:
 	var scr := GameSettingsScreen.new(tab)
+	scr.closed.connect(func():
+		if visible:
+			for c in find_children("*", "Button", true, false):
+				if c.text.begins_with("SETTINGS") or (tab == "keybinds" and c.text.begins_with("FLATBURRITO")):
+					c.grab_focus.call_deferred()
+					break)
 	add_child(scr)
 
 

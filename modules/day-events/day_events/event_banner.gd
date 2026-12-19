@@ -60,7 +60,8 @@ func _next() -> void:
 	if not is_inside_tree():
 		return
 	var w := get_viewport_rect().size.x
-	var end_y := 96.0
+	# Below the first-day tips box at the top, so the two never pile up.
+	var end_y := maxf(170.0, get_viewport_rect().size.y * 0.24)
 	_card.position = Vector2((w - _card.size.x) / 2.0, -_card.size.y - 20.0)
 	_card.rotation = deg_to_rad(-2.0)
 	_card.pivot_offset = _card.size / 2.0
