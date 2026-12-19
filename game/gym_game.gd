@@ -189,6 +189,12 @@ func _find_target() -> void:
 		if d < best_d:
 			best_d = d
 			best = {kind = "pose", node = n}
+	# A loose plate or dumbbell right in front of you beats the fridge's
+	# generous range, so E picks it up instead of eating chicken.
+	if best.get("kind", "") == "food" and player.held == null:
+		var prop: Node3D = player._nearest_prop(1.7)
+		if prop and _flat_dist(p, prop.global_position) < best_d:
+			best = {}
 	_target = best
 	hud.set_prompt(_prompt_text())
 
