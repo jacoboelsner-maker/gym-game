@@ -41,6 +41,10 @@ func _ready() -> void:
 	visible = false
 	polish.sim().day_started.connect(func(_d, r): _report = r)
 	UiBus.day_flipped.connect(play)
+	# We show our own DAY N after the night card; the HUD's would land first.
+	var h := polish.hud()
+	if h and "big_day_banner" in h and DisplayServer.get_name() != "headless":
+		h.big_day_banner = false
 
 
 func _input(event: InputEvent) -> void:
@@ -87,9 +91,13 @@ func play(day: int) -> void:
 	create_tween().tween_property(_content, "modulate:a", 1.0, 0.4)
 	_skip = false
 	var t := 0.0
+	var next_snore := 0.5
 	while t < 5.0 and not (_skip and t > 0.6):
 		await get_tree().process_frame
 		t += get_process_delta_time()
+		if t >= next_snore:
+			next_snore += 2.0
+			Audio.play(&"snore")
 		z.pivot_offset = z.size * 0.5
 		z.scale = Vector2.ONE * (1.0 + 0.06 * sin(t * 3.0))
 	# 3) While it's dark: wake up at the spawn point, sun comes up.

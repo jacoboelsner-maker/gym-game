@@ -153,6 +153,8 @@ func _build_video() -> void:
 	_section("QUALITY")
 	_slider("Render scale (lower = faster)", "render_scale", 0.5, 1.0, 0.05, "%d%%", 100.0)
 	_choice("Anti-aliasing", "msaa", [[0, "Off"], [2, "2x"], [4, "4x"], [8, "8x"]])
+	_choice("Lighting effects", "effects", [["high", "High"], ["medium", "Medium (faster)"], ["low", "Low (fastest)"]])
+	_toggle("Show FPS counter", "show_fps")
 	_slider("UI size", "ui_scale", 0.75, 1.5, 0.05, "%d%%", 100.0)
 
 
@@ -189,7 +191,7 @@ func _reset_page() -> void:
 	Audio.play(&"ui_click")
 	match tab:
 		"video":
-			for k in ["window_mode", "resolution", "vsync", "fps_cap", "render_scale", "msaa", "ui_scale"]:
+			for k in ["window_mode", "resolution", "vsync", "fps_cap", "render_scale", "msaa", "effects", "show_fps", "ui_scale"]:
 				Settings.set_value(k, Settings.DEFAULTS[k])
 		"audio":
 			for vol in VOLUMES:
@@ -459,7 +461,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_hide_overlay()
 		return
-	if Keybinds.pressed(event, &"ui_cancel") or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B):
+	if Keybinds.pressed(event, &"ui_cancel") or Keybinds.pressed(event, &"ui_pause") or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B):
 		get_viewport().set_input_as_handled()
 		close()
 	elif event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:

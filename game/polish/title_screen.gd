@@ -2,7 +2,7 @@ class_name PolishTitleScreen
 extends Control
 ## Main menu, shown over the live gym when the game boots: a slow camera drift
 ## across the garage, the logo, and Continue / New game / Change my look /
-## Play with friends / Settings / FlatBurrito Custom Keybinds / Quit.
+## Tutorial / Play with friends / Settings / FlatBurrito Custom Keybinds / Quit.
 ## Pressing Continue flies the camera down behind the player and hands over control.
 ## First time (no character yet) START LIFTING goes through the character creator.
 
@@ -15,6 +15,11 @@ var cam: Camera3D
 var _t := 0.0
 var _menu: VBoxContainer
 var _confirm: VBoxContainer
+var _confirm_text: Label
+var _confirm_yes: Button
+var _confirm_cb := Callable()
+## The very first time you play, TUTORIAL is the top (default) button.
+var _first_play := false
 var _logo: Label
 var _leaving := false
 var _settings: Control
@@ -45,6 +50,7 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Audio.play_music(3.0)
 	_build()
+	_focus_first.call_deferred()
 
 
 func _place_cam(t: float) -> void:
@@ -66,11 +72,36 @@ func _input(event: InputEvent) -> void:
 	# The settings screen on top handles its own input.
 	if is_instance_valid(_settings):
 		return
+	if not visible or not (event is InputEventKey):
+		return
+	# Arrow keys / Tab / Enter on a focused menu button: let the buttons handle it.
+	var focus := get_viewport().gui_get_focus_owner()
+	var nav := false
+	for a in [&"ui_up", &"ui_down", &"ui_left", &"ui_right", &"ui_accept", &"ui_focus_next", &"ui_focus_prev"]:
+		if event.is_action(a):
+			nav = true
+	if nav and focus and is_ancestor_of(focus) and focus.is_visible_in_tree():
+		return
+	if event.pressed and not event.echo:
+		if event.is_action_pressed(&"ui_cancel") and _confirm.visible:
+			_show_confirm(false)
+		elif event.keycode in [KEY_ENTER, KEY_KP_ENTER] and not _confirm.visible:
+			if _first_play:
+				_tutorial_pressed()
+			else:
+				_start_pressed()
+		elif nav:
+			_focus_first()
 	# Keep game keys (E, N, R...) from reaching the gym while the title is up.
-	if visible and event is InputEventKey:
-		if event.pressed and not event.echo and event.keycode in [KEY_ENTER, KEY_KP_ENTER] and not _confirm.visible:
-			_start_pressed()
-		get_viewport().set_input_as_handled()
+	get_viewport().set_input_as_handled()
+
+
+func _focus_first() -> void:
+	var box: Control = _confirm if _confirm.visible else _menu
+	for c in box.get_children():
+		if c is Button and c.is_visible_in_tree():
+			c.grab_focus()
+			return
 
 
 func _has_save() -> bool:
@@ -115,9 +146,14 @@ func _build() -> void:
 	var day := 1
 	if _has_save() and polish.sim():
 		day = int(polish.sim().day)
-	_menu.add_child(_button("CONTINUE  ·  DAY %d" % day if _has_save() else "START LIFTING", UiTheme.LIME, _start_pressed))
+	_first_play = GymTutorialMode.is_first_play() and not _has_save()
+	if _first_play:
+		_menu.add_child(_button("TUTORIAL  ·  START HERE", UiTheme.LIME, _tutorial_pressed))
+	_menu.add_child(_button("CONTINUE  ·  DAY %d" % day if _has_save() else "START LIFTING", UiTheme.CYAN if _first_play else UiTheme.LIME, _start_pressed))
 	if _has_save():
-		_menu.add_child(_button("NEW GAME", UiTheme.CYAN, _show_confirm.bind(true)))
+		_menu.add_child(_button("NEW GAME", UiTheme.CYAN, _ask.bind("Wipe all your gains and start over?", "YES, START OVER", _new_game)))
+	if not _first_play:
+		_menu.add_child(_button("TUTORIAL", UiTheme.CREAM, _tutorial_pressed))
 	_menu.add_child(_button("CHANGE MY LOOK", UiTheme.ORANGE, _open_creator.bind(false)))
 	_menu.add_child(_button("PLAY WITH FRIENDS", UiTheme.PINK, _play_with_friends))
 	_menu.add_child(_button("SETTINGS", UiTheme.YELLOW, _open_settings.bind("video")))
@@ -128,8 +164,10 @@ func _build() -> void:
 	_confirm.add_theme_constant_override("separation", 14)
 	_confirm.visible = false
 	center.add_child(_confirm)
-	_confirm.add_child(UiTheme.title_label("Wipe all your gains and start over?", 30, UiTheme.CREAM))
-	_confirm.add_child(_button("YES, START OVER", UiTheme.ORANGE, _new_game))
+	_confirm_text = UiTheme.title_label("Wipe all your gains and start over?", 30, UiTheme.CREAM)
+	_confirm.add_child(_confirm_text)
+	_confirm_yes = _button("YES, START OVER", UiTheme.ORANGE, func(): _confirm_cb.call())
+	_confirm.add_child(_confirm_yes)
 	_confirm.add_child(_button("NO, KEEP MY GAINS", UiTheme.LIME, _show_confirm.bind(false)))
 
 	var foot := Label.new()
@@ -177,6 +215,7 @@ func _open_settings(tab: String) -> void:
 
 ## First run (no character saved yet) makes your lifter before the first rep.
 func _start_pressed() -> void:
+	GymTutorialMode.mark_played()
 	if not _has_save() and not FileAccess.file_exists(Looks.SAVE_PATH):
 		_open_creator(true)
 	else:
@@ -194,9 +233,40 @@ func _open_creator(play: bool) -> void:
 	get_tree().change_scene_to_file("res://game/creator/character_creator.tscn")
 
 
+## The yes/no box: `text` is the question, `yes` the button that runs `cb`.
+func _ask(text: String, yes: String, cb: Callable) -> void:
+	_confirm_text.text = text
+	_confirm_yes.text = yes
+	_confirm_cb = cb
+	_show_confirm(true)
+
+
+## TUTORIAL: a guided day 1 (game/tutorial_mode.gd), then the regular game on
+## the same save. With a save already there, it needs a fresh lifter, so ask first.
+func _tutorial_pressed() -> void:
+	if _has_save():
+		_ask("The tutorial starts a brand-new lifter on day 1.\nWipe your current gains?", "YES, WIPE AND LEARN", _tutorial_fresh)
+		return
+	GymTutorialMode.request(str(polish.game.get("save_path")))
+	if not FileAccess.file_exists(Looks.SAVE_PATH):
+		_open_creator(true)   # make your lifter first; the gym picks the tutorial up after
+		return
+	var guide = polish.game.get("guide")
+	if guide:
+		guide.begin()
+	start_game()
+
+
+func _tutorial_fresh() -> void:
+	_wipe_saves()
+	GymTutorialMode.request(str(polish.game.get("save_path")))
+	_open_creator(true)
+
+
 func _show_confirm(on: bool) -> void:
 	_menu.visible = not on
 	_confirm.visible = on
+	_focus_first.call_deferred()
 
 
 ## Co-op: host or join from the ui-hud main menu (game/coop/coop_session.gd).
@@ -231,10 +301,15 @@ func start_game() -> void:
 
 
 func _new_game() -> void:
+	GymTutorialMode.mark_played()
+	_wipe_saves()
+	# A fresh start: make (or tweak) your lifter, then straight into day 1.
+	_leaving = false
+	_open_creator(true)
+
+
+func _wipe_saves() -> void:
 	for key in ["save_path", "shop_save_path"]:
 		var p := str(polish.game.get(key))
 		if p != "" and FileAccess.file_exists(p):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
-	# A fresh start: make (or tweak) your lifter, then straight into day 1.
-	_leaving = false
-	_open_creator(true)

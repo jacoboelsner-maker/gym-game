@@ -12,14 +12,17 @@ const KEYS := [
 	[11.0, -52.0, -35.0, "fff4e0", 1.25, "3d8bff", "bfe6ff", "6aa84f", 0.9, 0.0],
 	[16.0, -40.0, 10.0, "fff0d8", 1.2, "4590ff", "cfe8ff", "6aa84f", 0.9, 0.0],
 	[19.0, -12.0, 60.0, "ffa070", 1.05, "5b4b9a", "ff9e6d", "4a5a3a", 0.7, 1.0],
-	[21.0, -40.0, 90.0, "8090ff", 0.25, "151a45", "35407a", "101a20", 0.55, 2.5],
-	[27.0, -55.0, 120.0, "7f8cff", 0.15, "0b1030", "27305e", "0b1020", 0.5, 2.5],
+	[21.0, -40.0, 90.0, "8090ff", 0.16, "131840", "2c3670", "0d1620", 0.34, 2.5],
+	[27.0, -55.0, 120.0, "7f8cff", 0.12, "0a0e2c", "222a56", "0a0e1c", 0.3, 2.5],
 ]
 
 var polish: GamePolish
 var shown_hour := -1.0
 var follow_speed := 0.6        # in-game hours per real second while catching up
 var fill: DirectionalLight3D
+## Night-only fill that lights characters but not the world (the world fill
+## fades out at night so the street goes properly dark, not flat lavender).
+var char_fill: DirectionalLight3D
 var forced_hour := -1.0        # the sleep sequence pins the light while the screen is dark
 
 
@@ -40,6 +43,11 @@ func _ready() -> void:
 	fill.light_specular = 0.0
 	fill.rotation_degrees = Vector3(-25, 150, 0)
 	level.add_child(fill)
+	char_fill = fill.duplicate()
+	char_fill.name = "CharacterFill"
+	char_fill.light_energy = 0.0
+	char_fill.light_cull_mask = CartoonBody.CHARACTER_LAYER
+	level.add_child(char_fill)
 	var sun: DirectionalLight3D = level.sun
 	sun.shadow_blur = 1.5
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -110,5 +118,8 @@ func _apply(level: Node, hour: float) -> void:
 	var lamps := lerpf(a[9], b[9], t)
 	for l in get_tree().get_nodes_in_group("night_light"):
 		l.light_energy = lamps
+	var night := clampf(lamps / 2.5, 0.0, 1.0)
 	if fill:
-		fill.light_energy = lerpf(0.22, 0.3, clampf(lamps / 2.5, 0.0, 1.0))
+		fill.light_energy = lerpf(0.22, 0.04, night)
+	if char_fill:
+		char_fill.light_energy = lerpf(0.0, 0.28, night)

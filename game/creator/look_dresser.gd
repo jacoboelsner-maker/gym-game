@@ -58,6 +58,7 @@ func apply(new_look: Dictionary) -> void:
 	_top()
 	_tattoos()
 	_accessories()
+	body.tag_render_layers()
 	_refit()
 
 
@@ -103,7 +104,7 @@ func _reset() -> void:
 				_skin_parts.append(k)
 	for k in _skin_parts:
 		m[k].material_override = body._mat_skin
-	body._head.scale = Vector3.ONE
+	body._head.scale = Vector3.ONE * body.head_size
 	m.head_mesh.mesh = body._unit_sphere
 	m.hair.visible = true
 	m.headband.visible = true
@@ -214,7 +215,7 @@ func _head_shape() -> void:
 		"egg": Vector3(0.92, 1.42, 0.92), "melon": Vector3(1.45, 0.85, 1.15),
 		"long": Vector3(0.8, 1.75, 0.85), "cube": Vector3(1.05, 1.05, 1.05),
 	}
-	body._head.scale = s.get(look.head, Vector3.ONE)
+	body._head.scale = s.get(look.head, Vector3.ONE) * body.head_size
 	if look.head == "cube":
 		var box := BoxMesh.new()
 		box.size = Vector3.ONE * 0.92

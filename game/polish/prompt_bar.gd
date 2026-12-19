@@ -13,7 +13,7 @@ const CONTROLS := [
 	["MOUSE", "", "look (click to grab)"],
 	["E", "walk", "use station / fridge / mirror, pick up"], ["LMB", "walk", "throw what you hold"],
 	["UP/DOWN", "walk", "change weight"], ["SPACE", "lift", "in a set: MASH to push, HOLD to lower"],
-	["Q", "lift", "curls and rows: alternate Q / E"], ["R", "lift", "rack the bar"],
+	["Q", "lift", "curls and rows: alternate left / right"], ["R", "lift", "rack the bar"],
 	["R", "walk", "flop over"], ["B", "walk", "shop (1 hour)"],
 	["N", "walk", "done for today (sleep)"], ["F2", "", "swap character"],
 	["ESC", "walk", "pause (settings and keybinds live here)"],

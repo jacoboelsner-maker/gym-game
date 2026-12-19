@@ -48,6 +48,8 @@ var sim: GymSim
 var hud: Control
 var meter: RepMeter
 var tutorial: GymTutorial
+## Guided tutorial picked from the title menu (game/tutorial_mode.gd); locks steps in order.
+var guide: GymTutorialMode
 var mg: GSRepMinigame = TapLift.new()   # controller-style rep (game/lifting/tap_lift.gd)
 var day_flow := GSDayFlow.new()
 var life: DayLife                # random daily events, weekly goals, plate clubs (modules/day-events)
@@ -64,6 +66,10 @@ var _last_bark_ms := -100000
 ## Today's LIFT / EAT / POSE goals; each one pays cash (game/daily_loop.gd).
 var loop: DailyLoop
 var _goals: Array = DailyLoop.fresh_goals()
+## Tonight's posedown theme and its goal (game/night_theme.gd).
+var night_theme: NightTheme
+## Your rank right now (index into SwoleRank.RANKS), for rank-up messages.
+var _rank_i := -1
 
 
 func _ready() -> void:
@@ -90,6 +96,11 @@ func _ready() -> void:
 	else:
 		loop.reset(sim.day)   # new game: no leftover goals from an old save
 	_goals = loop.goals
+	night_theme = NightTheme.new(save_path.get_basename() + "_theme.json")
+	if FileAccess.file_exists(save_path):
+		night_theme.load_for(sim.day)
+	else:
+		night_theme.reset(sim.day)
 	_setup_shop()
 	sim.personal_record.connect(_on_pr)
 	UiBus.ui_sound.connect(func(kind): if kind in ["click", "hover", "back"]: Audio.play(&"ui_click"))
@@ -128,6 +139,8 @@ func _ready() -> void:
 	ui.add_child(tutorial)
 	if sim.day == 1:
 		tutorial.begin()
+	guide = GymTutorialMode.new(self)
+	add_child(guide)
 
 	UiBus.day_done_requested.connect(_on_day_done)
 	# Chaos: HUD slider <-> Chaos autoload, gag lines -> feed.
@@ -145,9 +158,15 @@ func _ready() -> void:
 	_emit_goals()
 	UiBus.money_changed.emit(Shop.get_money(PID))
 	UiBus.feed_message.emit("Welcome to the garage. Walk up to a station and press E.", Color.WHITE)
+	UiBus.feed_message.emit(night_theme.banner(), Color("ffd166"))
+	if SwoleRank.is_big_show(sim.day):
+		UiBus.feed_message.emit(SwoleRank.big_show_banner(sim.day), Color("ff5d73"))
+	_check_rank()
 	_push_stats()
 	# Camera feel, lighting, juice, prompts, start screen, sleep sequence, pause menu.
 	add_child(GamePolish.new(self))
+	add_child(GameWorld.new(self))   # backdrop, light and life around the garage (game/world/)
+	add_child(GraphicsQuality.new(self))   # Settings > Video: lighting effects level + FPS counter
 	CoopGame.attach_if_online(self)   # co-op glue (game/coop/), solo does nothing
 
 
@@ -189,15 +208,21 @@ func _find_target() -> void:
 		if d < best_d:
 			best_d = d
 			best = {kind = "pose", node = n}
+	# A loose plate or dumbbell right in front of you beats the fridge's
+	# generous range, so E picks it up instead of eating chicken.
+	if best.get("kind", "") == "food" and player.held == null:
+		var prop: Node3D = player._nearest_prop(1.7)
+		if prop and _flat_dist(p, prop.global_position) < best_d:
+			best = {}
 	_target = best
-	hud.set_prompt(_prompt_text())
+	hud.set_prompt(guide.prompt(_target, _prompt_text()))
 
 
 func _prompt_text() -> String:
 	match _target.get("kind", ""):
 		"station":
 			var lift: String = STATIONS[_target.station].lift
-			return "[E] %s  %.1f KG    [UP/DOWN] weight" % [GSData.lift(lift)["name"].to_upper(), _weight_for(lift)]
+			return "[E] %s  %.1f KG    %s    [UP/DOWN] weight" % [GSData.lift(lift)["name"].to_upper(), _weight_for(lift), GasTank.station_tag(sim, lift, _weight_for(lift))]
 		"food":
 			var f := GSData.food(FRIDGE[_fridge_pick])
 			return "[E] EAT %s  %d KCAL %d G PROTEIN    [UP/DOWN] fridge" % [str(f["name"]).to_upper(), int(f["kcal"]), int(f["protein"])]
@@ -217,7 +242,7 @@ var _push_down := false
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Every control is a named action (FlatBurrito Custom Keybinds), so keys and
-	# pad buttons both land here. F2 / F3 are fixed debug keys.
+	# pad buttons both land here. F2 / F3 / F4 are fixed debug keys.
 	if event.is_echo() or player.is_ragdoll:
 		return
 	if sim.is_set_active():
@@ -246,7 +271,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if Keybinds.pressed(event, &"open_shop"):
-		_open_shop()
+		if guide.allows_action("shop"):
+			_open_shop()
 	elif Keybinds.pressed(event, &"work_shift"):
 		if DailyLoop.JOB_SHIFT:
 			_work_shift()
@@ -273,25 +299,31 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _interact() -> void:
+	if guide and not guide.allows(_target):
+		return
 	match _target.get("kind", ""):
 		"station":
 			_start_set(_target.station, _target.node)
 		"food":
 			var food_id: String = FRIDGE[_fridge_pick]
 			var f := GSData.food(food_id)
+			var gas_before := sim.energy
 			var r := sim.eat(food_id, 1, 0.5)
+			var gas := GasTank.after_meal(gas_before, sim.energy)
 			if not r.get("ok", true) and r["eaten"] == 0 and r.has("reason"):
 				UiBus.feed_message.emit(str(r["reason"]), Color("ff8a1f"))
 			elif r["eaten"] > 0:
 				if food_id == "boiled_chicken":
-					UiBus.feed_message.emit("*chews boiled chicken sadly* (+31 g protein)", Color.WHITE)
+					UiBus.feed_message.emit("*chews boiled chicken sadly* (+31 g protein%s)" % gas, Color.WHITE)
 				else:
-					UiBus.feed_message.emit("*eats %s* (+%d kcal, +%d g protein)" % [str(f["name"]).to_lower(), int(f["kcal"]), int(f["protein"])], Color.WHITE)
+					UiBus.feed_message.emit("*eats %s* (+%d kcal, +%d g protein%s)" % [str(f["name"]).to_lower(), int(f["kcal"]), int(f["protein"]), gas], Color.WHITE)
 				player.body.kick_jiggle(Vector3(0, -0.5, 0.3))
 				Audio.play(&"eat_chomp", player.global_position)
 				player.anim_event(&"eat")
 				if DailyLoop.is_protein_meal(f):
 					_bump_goal("eat")
+					if night_theme.on_protein_meal():
+						_theme_stepped()
 				tutorial.notify("ate")
 			else:
 				UiBus.feed_message.emit("Your stomach says no. Not one more bite.", Color("ff8a1f"))
@@ -387,10 +419,15 @@ func _end_set() -> void:
 	var s := sim.end_set()
 	last_set = s
 	UiBus.feed_message.emit("%s: %d reps, form %s" % [GSData.lift(_set_lift)["name"], s["reps"], s["grade"]], Color("7cff4f"))
+	for line in GasTank.after_set(sim, s):
+		UiBus.feed_message.emit(line.text, line.color)
 	if s["reps"] > 0 and sim.day == day_before:  # passing out flips the day inside end_set
 		_bump_goal("sets")
 		swole.today["sets"] = int(swole.today["sets"]) + 1
 		swole.apply_hungry(sim, s)
+		if night_theme.on_set(s):
+			_theme_stepped()
+		_check_rank()
 		Audio.play(&"rep_complete")
 	Audio.set_music_intensity(0.0)
 	_weights.erase(_set_lift)
@@ -414,6 +451,9 @@ func _on_pr(lift_id: String, kind: String, value: float) -> void:
 # ------------------------------------------------------------------ day / body / HUD
 
 func _on_day_done(done: bool) -> void:
+	if done and guide and not guide.allows_action("day"):
+		_emit_crew()   # puts the HUD's done button back
+		return
 	if done:
 		_end_set()
 	if not sim.set_done_for_day(done):
@@ -461,6 +501,11 @@ func _on_day_flipped(day: int, reports: Dictionary) -> void:
 		UiBus.feed_message.emit("Overnight gains: " + ", ".join(grown), Color("7cff4f"))
 	loop.reset(sim.day)
 	_goals = loop.goals
+	night_theme.reset(sim.day)   # tonight's posedown still reads yesterday's score
+	UiBus.feed_message.emit(night_theme.banner(), Color("ffd166"))
+	if SwoleRank.is_big_show(sim.day):
+		UiBus.feed_message.emit(SwoleRank.big_show_banner(sim.day), Color("ff5d73"))
+	_check_rank()   # overnight growth can rank you up
 	_emit_goals()
 	_on_done_changed(false)
 	if posedown_enabled:
@@ -514,7 +559,39 @@ func _emit_goals() -> void:
 	if life and not DailyLoop.SHOW_WEEKLY_GOALS:
 		var weekly := life.goals.week_goals.map(func(g): return str(g["id"]))
 		extra = extra.filter(func(g): return not (str(g["id"]) in weekly))
-	UiBus.goals_changed.emit(_goals + extra)
+	var theme_note: Array = [night_theme.board_goal()] if night_theme else []
+	var rank_note: Array = [SwoleRank.board_goal(SwoleRank.big3_total(sim))] if sim else []
+	UiBus.goals_changed.emit(_goals + theme_note + extra + rank_note)
+
+
+## Shop rule: some items wait for a rank (SwoleRank.RANKS). Only for our own player.
+func _shop_gate(pid: String, item_id: String) -> String:
+	if pid != PID or sim == null:
+		return ""
+	return SwoleRank.gate(item_id, SwoleRank.big3_total(sim))
+
+
+## Rank up? Tell the player once, with fanfare. The first call only remembers.
+func _check_rank() -> void:
+	var i := SwoleRank.index_for(SwoleRank.big3_total(sim))
+	if _rank_i >= 0 and i > _rank_i:
+		var r: Dictionary = SwoleRank.RANKS[i]
+		UiBus.feed_message.emit(SwoleRank.rank_up_text(r), Color("ffd166"))
+		Audio.play(&"personal_record")
+		Audio.play(&"crowd_cheer")
+	_rank_i = i
+	_emit_goals()
+
+
+## The theme goal moved: tell the player, and send the new score to the crew.
+func _theme_stepped() -> void:
+	if night_theme.done():
+		UiBus.feed_message.emit("THEME DONE: %s. The judges will notice tonight." % night_theme.theme.get("title", ""), Color("ffd166"))
+		Audio.play(&"purchase")
+	_emit_goals()
+	var cg := get_node_or_null("CoopGame")
+	if cg and cg.has_method("_send_body_stats"):
+		cg._send_body_stats()
 
 
 ## Loose Blender-made plates and dumbbells on the floor, as rigid bodies for chaos.
@@ -617,6 +694,7 @@ func _setup_shop() -> void:
 			Audio.play(&"purchase")
 			UiBus.feed_message.emit("Bought: " + item_id.replace("_", " "), Color("7cff4f")))
 	Shop.item_used.connect(_on_item_used)
+	Shop.buy_gate = Callable(self, "_shop_gate")   # rank unlocks (game/swole_rank.gd)
 	# Supplements, gear and gym upgrades change the sim (strength, recovery, form...).
 	sim.modifier = func(stat: String, base: float) -> float: return Shop.get_stat(PID, stat, base)
 	# Shop timers (supplements, effects) follow the sim's clock.
@@ -650,7 +728,7 @@ func _open_shop() -> void:
 	player.input_locked = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hud.set_prompt("")
-	UiBus.feed_message.emit("Shop trip (1 hour). B or Esc to leave.", Color.WHITE)
+	UiBus.feed_message.emit("Shop trip (1 hour). %s or %s to leave." % [Keybinds.label("open_shop"), "B" if Pad.using_pad else "Esc"], Color.WHITE)
 
 
 func _close_shop() -> void:
@@ -659,6 +737,7 @@ func _close_shop() -> void:
 	shop_ui = null
 	_shop_layer = null
 	player.input_locked = false
+	player.no_flop_until = Time.get_ticks_msec() + 300   # B leaves the shop and is also flop
 	Shop.save_game(shop_save_path)
 
 

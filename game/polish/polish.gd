@@ -10,6 +10,7 @@ extends Node
 ##   SleepSequence fade out, overnight report, sunrise, DAY N
 ##   TitleScreen   start screen (only when the gym is the game's main scene)
 ##   PauseMenu     Esc menu with volume sliders
+##   SoundTouches  quiet, slightly funny sounds for moments that were silent
 ##
 ## Hooked in with one line in gym_game.gd: add_child(GamePolish.new(self))
 
@@ -51,6 +52,7 @@ func _ready() -> void:
 	for n in [camera_fx, day_night, juice]:
 		n.process_mode = Node.PROCESS_MODE_PAUSABLE
 		add_child(n)
+	add_child(PolishSoundTouches.new(self))   # quiet, slightly goofy sound touches
 	prompt_bar = PolishPromptBar.new(self)
 	ui_layer.add_child(prompt_bar)
 	sleep_seq = PolishSleepSequence.new(self)

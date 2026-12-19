@@ -45,6 +45,7 @@ const ACTIONS := [
 	["end_day", "Done for today (sleep)", "GYM STUFF", ["walk"], [KEY_N], [JOY_BUTTON_BACK]],
 	["chaos_up", "More chaos", "GYM STUFF", ["walk"], [KEY_EQUAL], []],
 	["chaos_down", "Less chaos", "GYM STUFF", ["walk"], [KEY_MINUS], []],
+	["voice_talk", "Hold to talk (co-op voice chat)", "GYM STUFF", ["walk", "lift"], [KEY_T], [JOY_BUTTON_LEFT_STICK]],
 	# --- lifting a set
 	["lift_push", "MASH to push, HOLD to lower", "LIFTING A SET", ["lift"], [KEY_SPACE], [JOY_BUTTON_A]],
 	["lift_left", "Left hand tap (curls, rows)", "LIFTING A SET", ["lift"], [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER]],

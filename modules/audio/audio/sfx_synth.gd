@@ -13,6 +13,9 @@ const SOUNDS: Array[StringName] = [
 	&"clang", &"clang_heavy", &"grunt", &"grunt_strain", &"boing", &"cheer",
 	&"chomp", &"gulp", &"thud", &"whoosh", &"ding", &"cash", &"click",
 	&"rip", &"sparkle", &"cough", &"footstep",
+	# Soft comedy layer (added 2026-12-19): short, quiet, a little goofy.
+	&"squeak", &"womp", &"slide_up", &"slide_down", &"pop", &"boop", &"toot",
+	&"yawn", &"snore", &"clunk",
 ]
 
 
@@ -38,6 +41,16 @@ static func generate(sound: StringName, seed_value: int = 1) -> PackedFloat32Arr
 		&"sparkle": out = _sparkle(rng)
 		&"cough": out = _cough(rng)
 		&"footstep": out = _footstep(rng)
+		&"squeak": out = _squeak(rng)
+		&"womp": out = _womp(rng)
+		&"slide_up": out = _slide(rng, true)
+		&"slide_down": out = _slide(rng, false)
+		&"pop": out = _pop(rng)
+		&"boop": out = _boop(rng)
+		&"toot": out = _toot(rng)
+		&"yawn": out = _yawn(rng)
+		&"snore": out = _snore(rng)
+		&"clunk": out = _clunk(rng)
 		_:
 			push_error("GymSfxSynth: unknown sound '%s'" % sound)
 			return PackedFloat32Array()
@@ -350,4 +363,157 @@ static func _click(rng: RandomNumberGenerator) -> PackedFloat32Array:
 		out[i] = sin(TAU * f * t) * exp(-t * 90.0)
 	var tick := D.highpass(D.noise(0.004, rng), 3000.0)
 	D.mix_into(out, tick, 0, 0.6)
+	return out
+
+
+# --- Soft comedy layer -----------------------------------------------------------
+# Gentle cartoon touches. Everything here is short, rounded (sine or filtered
+# buzz, no harsh highs) and meant to sit quietly under the game, not on top of it.
+
+## A soft kazoo-ish voice: buzzy source, rounded off by a low-pass and one formant.
+## f_at(t) gives the pitch over time; returns the shaped buffer.
+static func _kazoo(dur: float, f_at: Callable, vib: float = 5.5, formant: float = 900.0) -> PackedFloat32Array:
+	var src := D.buffer(dur)
+	var phase := 0.0
+	for i in src.size():
+		var t := float(i) / D.RATE
+		var f: float = f_at.call(t) * (1.0 + 0.015 * sin(TAU * vib * t))
+		phase = fmod(phase + f / D.RATE, 1.0)
+		var env := minf(1.0, t / 0.02) * minf(1.0, (dur - t) / 0.06)
+		src[i] = (2.0 * phase - 1.0) * env
+	var out := D.lowpass(src, 1600.0)
+	D.mix_into(out, D.bandpass(src, formant, 4.0), 0, 0.8)
+	return out
+
+
+## Rubber-duck squeak: a quick sine chirp up and back down. For a fumbled tap.
+static func _squeak(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var dur := rng.randf_range(0.11, 0.15)
+	var out := D.buffer(dur)
+	var f0 := rng.randf_range(900.0, 1150.0)
+	var phase := 0.0
+	for i in out.size():
+		var t := float(i) / D.RATE
+		var u := t / dur
+		var f := f0 * (1.0 + 0.6 * sin(PI * u))
+		phase += TAU * f / D.RATE
+		out[i] = (sin(phase) + 0.15 * sin(2.0 * phase)) * sin(PI * u)
+	return out
+
+
+## Tiny "wah-wahh" sad trombone: two falling notes, the second one droops.
+static func _womp(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var base := rng.randf_range(210.0, 240.0)
+	var out := D.buffer(0.95)
+	var a := _kazoo(0.28, func(_t: float) -> float: return base, 5.0, 700.0)
+	var b := _kazoo(0.6, func(t: float) -> float: return base * 0.84 * (1.0 - 0.12 * minf(1.0, t / 0.6)), 4.5, 650.0)
+	D.mix_into(out, a, 0, 1.0)
+	D.mix_into(out, b, int(0.32 * D.RATE), 1.0)
+	return out
+
+
+## Slide whistle, up (launched, whee) or down (ouch, deflate).
+static func _slide(rng: RandomNumberGenerator, up: bool) -> PackedFloat32Array:
+	var dur := rng.randf_range(0.4, 0.5)
+	var out := D.buffer(dur)
+	var lo := rng.randf_range(500.0, 600.0)
+	var hi := lo * 2.3
+	var phase := 0.0
+	for i in out.size():
+		var t := float(i) / D.RATE
+		var u := t / dur
+		var k := u * u * (3.0 - 2.0 * u)
+		var f := lerpf(lo, hi, k) if up else lerpf(hi, lo, k)
+		f *= 1.0 + 0.01 * sin(TAU * 6.0 * t)
+		phase += TAU * f / D.RATE
+		out[i] = (sin(phase) + 0.08 * rng.randf_range(-1.0, 1.0)) * minf(1.0, t / 0.03) * minf(1.0, (dur - t) / 0.08)
+	return out
+
+
+## Cork / bubble pop: a very short downward blip. Picking things up, getting up.
+static func _pop(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var out := D.buffer(0.09)
+	var f0 := rng.randf_range(520.0, 700.0)
+	var phase := 0.0
+	for i in out.size():
+		var t := float(i) / D.RATE
+		var f := f0 * (1.0 + 1.2 * exp(-t * 60.0))
+		phase += TAU * f / D.RATE
+		out[i] = sin(phase) * minf(1.0, t / 0.002) * exp(-t * 45.0)
+	return out
+
+
+## Soft two-note "boo-boop" for notices (a random event started, a goal ticked).
+static func _boop(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var out := D.buffer(0.45)
+	var base := 520.0 * pow(2.0, rng.randi_range(-1, 1) / 12.0)
+	for nt in [[base, 0.0], [base * 1.335, 0.11]]:
+		var tone := D.buffer(0.3)
+		var f: float = nt[0]
+		for i in tone.size():
+			var t := float(i) / D.RATE
+			tone[i] = (sin(TAU * f * t) + 0.12 * sin(TAU * f * 2.0 * t)) * minf(1.0, t / 0.008) * exp(-t * 11.0)
+		D.mix_into(out, tone, int(float(nt[1]) * D.RATE), 1.0)
+	return out
+
+
+## Little kazoo "doot-doot-doooo" fanfare for small wins (plate club, rank up).
+static func _toot(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var base := rng.randf_range(330.0, 370.0)
+	var out := D.buffer(0.85)
+	var notes := [[1.0, 0.0, 0.12], [1.0, 0.15, 0.12], [1.5, 0.3, 0.5]]
+	for nt in notes:
+		var f: float = base * float(nt[0])
+		var seg := _kazoo(float(nt[2]), func(_t: float) -> float: return f, 6.0, 1000.0)
+		D.mix_into(out, seg, int(float(nt[1]) * D.RATE), 1.0)
+	return out
+
+
+## Big lazy yawn: a vowel that opens from "ah" and sighs downward. Calling it a day.
+static func _yawn(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var dur := rng.randf_range(1.0, 1.2)
+	var src := D.buffer(dur)
+	var f0 := rng.randf_range(150.0, 185.0)
+	var phase := 0.0
+	for i in src.size():
+		var t := float(i) / D.RATE
+		var u := t / dur
+		var f := f0 * (1.0 + 0.35 * sin(PI * minf(1.0, u * 1.6)) - 0.3 * u)
+		phase = fmod(phase + f / D.RATE, 1.0)
+		var env := minf(1.0, t / 0.15) * pow(maxf(0.0, 1.0 - u), 0.8)
+		src[i] = ((2.0 * phase - 1.0) * 0.7 + rng.randf_range(-1.0, 1.0) * 0.3) * env
+	var out := D.sweep_bandpass(src, func(t: float) -> float: return 500.0 + 350.0 * sin(PI * minf(1.0, t / dur * 1.4)), 4.0)
+	D.mix_into(out, D.lowpass(src, 400.0), 0, 0.5)
+	return out
+
+
+## One soft snore: a breathy, buzzy inhale, then a quiet whistle out.
+static func _snore(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var out := D.buffer(1.6)
+	var inhale := D.lowpass(D.noise(0.75, rng), 500.0)
+	var f0 := rng.randf_range(38.0, 48.0)
+	for i in inhale.size():
+		var t := float(i) / D.RATE
+		var rattle := 0.6 + 0.4 * sin(TAU * f0 * t)
+		inhale[i] *= rattle * sin(PI * t / 0.75)
+	D.mix_into(out, inhale, 0, 1.6)
+	var whistle := D.buffer(0.55)
+	var wf := rng.randf_range(900.0, 1100.0)
+	for i in whistle.size():
+		var t := float(i) / D.RATE
+		whistle[i] = sin(TAU * wf * (1.0 - 0.15 * t) * t) * sin(PI * t / 0.55)
+	D.mix_into(out, whistle, int(0.95 * D.RATE), 0.25)
+	return out
+
+
+## Soft dull "clunk": the bar settling into the rack hooks (muted, not a clang).
+static func _clunk(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var out := D.buffer(0.35)
+	var f0 := rng.randf_range(180.0, 230.0)
+	for i in out.size():
+		var t := float(i) / D.RATE
+		out[i] = (sin(TAU * f0 * t) + 0.4 * sin(TAU * f0 * 2.7 * t) * exp(-t * 30.0)) * exp(-t * 16.0)
+	var knock := D.lowpass(D.noise(0.03, rng), 1200.0)
+	D.apply_decay(knock, 80.0, 0.0005)
+	D.mix_into(out, knock, 0, 1.2)
 	return out
