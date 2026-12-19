@@ -77,6 +77,14 @@ func _process(delta: float) -> void:
 	else:
 		shown_hour = move_toward(shown_hour, target, maxf(follow_speed, absf(target - shown_hour) * 1.5) * delta)
 	_apply(level, shown_hour)
+	_music_mood_for(shown_hour)
+
+
+## Evenings and nights pick the softer tracks (takes effect when the next track starts).
+func _music_mood_for(hour: float) -> void:
+	var audio := get_node_or_null("/root/Audio")
+	if audio and audio.has_method("set_music_mood"):
+		audio.set_music_mood("night" if (hour >= 19.0 or hour < 5.0) else "day", false)
 
 
 func _apply(level: Node, hour: float) -> void:
